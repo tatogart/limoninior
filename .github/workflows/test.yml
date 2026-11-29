@@ -20,3 +20,14 @@ jobs:
         run: find server public/js beta scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} \;
       - name: Build installed client
         run: node scripts/build-client.mjs public
+  live-smoke:
+    if: github.ref == 'refs/heads/claude/vibrant-ptolemy-f8v3rk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Wait for server auto-update and check public health
+        run: node scripts/nova-live-check.mjs https://81-90-31-167.sslip.io/ "${{ github.sha }}"

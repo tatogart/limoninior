@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+const [origin,revision]=process.argv.slice(2);
+assert.equal(origin,'https://81-90-31-167.sslip.io/');
+assert.match(revision,/^[a-f0-9]{40}$/);
+let observed='unavailable';
+for(let attempt=0;attempt<36;attempt++){
+ try{
+  const response=await fetch(origin+'api/config',{signal:AbortSignal.timeout(5000),cache:'no-store'});
+  if(response.ok){
+   const config=await response.json();observed=String(config.version||'');
+   const short=observed.split(' ')[0];
+   if(/^[a-f0-9]{7,40}$/.test(short)&&revision.startsWith(short)){
+    assert.match(config.clientBuild,/^[a-f0-9]{16}$/);
+    const gated=await fetch(origin+'api/beyond/status',{signal:AbortSignal.timeout(5000)});
+    assert.equal(gated.status,401,'Beyond API must require authentication');
+    console.log(JSON.stringify({healthy:true,version:observed,clientBuild:config.clientBuild,unauthenticatedStatus:gated.status}));
+    process.exit(0);
+   }
+  }
+ }catch{/* Retry temporary network/startup failures without logging responses. */}
+ if(attempt%6===0)console.log(JSON.stringify({waiting:true,observedVersion:observed,attempt}));
+ await new Promise(resolve=>setTimeout(resolve,10000));
+}
+console.error(JSON.stringify({healthy:false,observedVersion:observed,expectedRevision:revision}));
+process.exit(1);
