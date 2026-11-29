@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 export const cloudError=(code,status=400)=>Object.assign(new Error(code),{code,status});
 const id=()=>crypto.randomUUID();
-function validName(value){if(typeof value!=='string')throw cloudError('cloud_bad_name');const name=value.normalize('NFC').trim();if(!name||name.length>180||/[\x00-\x1f\x7f/\\]/.test(name)||/^\.+$/.test(name))throw cloudError('cloud_bad_name');return name;}
+function validName(value){if(typeof value!=='string')throw cloudError('cloud_bad_name');const name=value.normalize('NFC').trim();if(!name.isWellFormed()||!name||name.length>180||/[\x00-\x1f\x7f/\\]/.test(name)||/^\.+$/.test(name))throw cloudError('cloud_bad_name');return name;}
 function atomic(db,fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}
 export function createCloudStore(db,{quotaFor=()=>null,clock=Date.now,allowUser=()=>true,maxVersions=20}={}){
  const q=sql=>db.prepare(sql);

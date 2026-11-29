@@ -1,51 +1,22 @@
-# Прогресс Beyond — checkpoint Translate 5A
+# Beyond — актуальная точка продолжения
 
-Ветка: feature/limochat-next-beyond. База: 6f7fe002480de385ef9d99dcb1e0e24bb88bc3e7. Аудит закоммичен отдельно (efe9134). Основной сервер/Claude не изменялись. Рабочее состояние не является готовым бета-релизом.
+Ветка feature/limochat-next-beyond, исходная база6f7fe002480de385ef9d99dcb1e0e24bb88bc3e7. Аудит, Foundation, Hub, Cloud, Dev и Translate сохранены отдельными коммитами. Основной сервер и Claude не менялись. Это существенный проверенный checkpoint, а не полный release candidate.
 
-## Сделано
-- Аудит текущего кода и исходные 201 тест; отсутствие полного предыдущего NEXT задокументировано.
-- Серверные feature flags в существующей platform.features, emergency stop и beta/account rollout.
-- Проверяемая миграция и безопасный откат; ручное применение только к тестовой копии.
-- Реальное приватное серверное хранилище раскладок и предпочтений Hub; CAS, проверка членства, ограничения структуры, синхронизационное событие.
-- Схема реестра виджетов, без фиктивных загрузчиков.
-- Исправлен синтаксический check для всех файлов. 211/211 тестов, 201 файл проверен, сборка успешна.
-- Документация архитектуры, API, запуска, отката и фактических ограничений.
-
-## Статусы модулей
 | Модуль | Фактический статус |
 |---|---|
-| Hub | Реализовано частично: редактор, RU/EN, серверные источники и интеграция навигации реализованы; browser QA и оставшиеся интеграции впереди |
-| Cloud | Реализовано частично: локальное хранилище/ACL/менеджер/корзина/версии, см. LIMO_CLOUD.md |
-| Dev | Реализовано частично: портал/проекты/ключи/webhook/SDK; infra и browser QA см. LIMO_DEV.md |
-| Translate | Требуется инфраструктура: adapter/consent/cache/UI реализованы, настоящий движок не настроен |
+| Hub | Реализовано частично: editor/real data/settings/sync/nav; нет полной зависимости Spaces/Studio/Mini Apps recent/favorites, browser QA впереди |
+| Cloud | Реализовано частично: локальный manager/upload/ACL/grants/trash/versions/chat import/send/GC; расширенные links/offline/resumable/S3 не реализованы |
+| Dev | Реализовано частично: portal/projects/bots/keys/moderation/webhooks/SDK/examples; icon/category/age/report/version usage и расширенные события впереди |
+| Translate | Требуется инфраструктура: adapter/consent/cache/manual/draft/auto UI реализованы; настоящий provider не настроен |
 
-## Точная точка продолжения
-1. Прочитать этот файл, BEYOND_AUDIT.md, архитектуру и git status. Не пересоздавать выполненные миграции/флаги/хранилище.
-2. Foundation 1B / Hub: добавить независимые bounded data adapters, проверяющие текущие права/семейные ограничения, для messages, account, workspace notes, updates, rooms и существующих активностей. Не создавать дубликат Pulse. Нет Spaces/Mini Apps/Cloud — их виджеты объяснимо недоступны.
-3. Лениво загружаемый Hub UI в обеих существующих навигациях, только за флагом. Переиспользовать дизайн-токены и beta-i18n RU/EN. Реестр пока схема; добавить runtime контракт load/loading/empty/error/availability.
-4. Редактор, несколько раскладок, debounce autosave, CAS conflict UI; drag и мобильные up/down/resize; отмена запросов, cleanup подписок. Старый стартовый экран сохраняется; deep link приоритетнее сохранённого старта. Хранение preference пока не применяет навигацию.
-5. Синхронизация с hub:changed, account-scoped offline layout cache/outbox без приватной истории/секретов. Тесты двух аккаунтов/двух устройств, mobile/reduced motion и browser audit.
-6. Только после полноценного Hub — безопасная объектная модель Cloud, затем Dev/Translate и интеграции по BEYOND_PLAN.md.
+Проверено227/227 тестов, синтаксис232 JS/MJS файлов, сборка be6e0142cc7f4d69. Последние server-only исправления дополнительно проверяют безопасные имена Cloud и сохранение pending webhook при глобальном disable. Browser/device и внешний provider E2E не выполнены, см. BEYOND_TEST_REPORT.md. Флаги false по умолчанию, миграции только вручную на тестовой копии. SDK origins/encryption key/storage quotas/provider требуют явной настройки, без неё зависимые функции недоступны.
 
-## Принятые решения
-Не выполнять миграцию при обычном старте сервера. Новые флаги false. Allowlist не обходит глобальные выключения/бета-доступ. Не включать несуществующий last_space. Не использовать старый media URL как Cloud ACL. Откат непустых таблиц — отключение и сохранение данных, а не DROP. Не менять тарифы/ключи ботов/пароли/валюту. Не создавать интерфейс с обещающими неработающими кнопками.
-
-## Hub 2A — продолжение выполнено
-Добавлены data adapters messages/account/notes/updates/pulse/rooms с серверной проверкой членства и семейных ограничений; Cloud/Spaces/Mini Apps остаются unavailable. Реализованы ленивый UI, несколько раскладок, add/remove/rename/reset/resize/reorder, drag и мобильные кнопки, CAS conflict UI, debounce autosave и личный layout-only кеш. Заметки используют прежний workspace API. Главная и восстановление последнего чата интегрированы с обеими навигациями; deep links основного клиента приоритетны. Отмена запросов и cleanup подписок при закрытии. RU/EN используют прежний beta-i18n.
-
-211 тестов проходят, 201 JS файл проверен, сборка 3ee885cbebeac781. Реального браузера пока нет; визуальная проверка и проверки жестов не выполнены. Комнаты ограничены 100 последними чатами; полные NEXT Spaces/Mini Apps отсутствуют. Pulse — адаптер существующих источников, не новая система ленты. Бета-переход к упоминанию пока открывает чат, без прокрутки к старому сообщению. Следующая работа — Cloud и его безопасная объектная модель.
-
-## Cloud 3A — выполнено
-Добавлены схема 2, реальные загрузки, логические ссылки и удержание импортированных вложений, server ACL и grants, quota config, папки/CAS, корзина, версии, bounded GC, UI файлового менеджера и отправка hard-linked файла в существующие чаты. Тесты проверяют квоты/IDOR/revoke/expiry/member revoke/retention/GC/MIME/path traversal. Настоящий HTTP-тест загружает и скачивает файл, выдаёт/отзывает доступ и восстанавливает из корзины. Отключённые infra-функции перечислены в LIMO_CLOUD.md.
-
-Следующий этап: Dev (существующие боты, проекты/keys/модерация, безопасные webhooks/SDK/docs/playground), затем Translate provider architecture/consent/cache/UI. Не выдавать частично готовые модули за полный release candidate. Перед продолжением запустить проверки и посмотреть незакоммиченные изменения.
-
-## Dev 4A — выполнено
-Schema3, портал и существующие боты, restricted Bearer bridge того же Bot API, hashed expiring/revocable/rotatable keys, CAS project lifecycle и TOTP-admin review, webhook crypto/outbox/retry/SSRF/DNS pinning, scoped Mini Apps SDK и примеры. SDK login-session-bound, с явным consent, без передачи основного токена приложению. Флаги, beta grants, ban и parental policy проверяются динамически. Новых npm-зависимостей нет. Остающиеся ограничения перечислены в LIMO_DEV.md и MINI_APPS_SDK.md.
-
-Следующий этап — Translate: реальный provider adapter + consent + cache + UI. Оплаченные сервисы и основной сервер не подключались. Dev: 222/222 тестов, 226 JS/MJS файлов без синтаксических ошибок, сборка b1dbac5df75ffdba успешна. Следующий этап разрешён; browser QA остаётся невыполненным.
-
-## Translate 5A — выполнено
-Schema4, реальный LibreTranslate-compatible adapter, actual languages, consent identity, formatting protection, private versioned cache/access recheck, opt-in auto prefs и manual/draft/visible incoming UI обоих клиентов. Основной текст не изменяется и автоматически не отправляется. Движок не подключался; при его отсутствии доступна честная unavailable page.
-
-Финальный прогон Translate: 227/227 тестов, 232 JS/MJS файла без синтаксических ошибок, сборка be6e0142cc7f4d69 успешна. Следующая работа — общий integration/RC audit, закрытие оставшихся Cloud/Dev/Hub gaps и актуальный отчёт. Не объявлять модуль готовым к production: browser QA, настоящий provider и подробные инфраструктурные ограничения сохраняются.
+## При следующем запуске
+1. Прочитать этот файл, BEYOND_FINAL_REPORT.md, audit и git status. Не пересоздавать выполненные сущности и не перезаписывать чужие изменения.
+2. Сверить remote feature branch и локальные commits; main/Claude не трогать. При неизвестной migration version не обходить checksum guard.
+3. Достать рабочий browser runtime и пройти desktop/mobile сценарии Hub/Cloud/Dev/Translate; DOM/syntax не считать browser QA. Проверить overlays/back history, keyboard, focus, reduced motion и небольшой экран.
+4. Завершить Cloud: identity-bound expiring links при выключенных public links; folder subtree lifecycle/copy; upload idempotency/resume/offline queue; attachment import folder picker; source-message jump; оптимизировать list ACL/object N+1 и измерить. Сохранить media retention guard при любом откате.
+5. Завершить Dev: icons/categories/age labels/complaints, дополнительные webhook events, usage-version stats и полный API usage journal; review UI/TOTP flow, offline docs и разрешённые демонстрационные HTTPS origins. Проверить legacy bots и примеры.
+6. Hub: дополнительные integrations существуют только частично в предыдущем NEXT, см. audit. Не имитировать полноценные Spaces/Pulse/Studio/Canvas. Добавить реальные favorites/recent adapters, keyboard reorder, offline-conflict UI и реакцию на удаление/смену активной раскладки другим устройством.
+7. Translate: подключить реальный разрешённый provider (не оплачивать самостоятельно), подтвердить actual languages, real quality/RTL, дополнительные content actions и offline/on-device E2EE только при наличии инфраструктуры.
+8. После устранения обычных gaps и инфраструктурных блокеров — полный regression/security/performance/device report и только затем beta release candidate. Самостоятельной публикации на основном сервере нет.

@@ -18,3 +18,14 @@ public/js/beyond/widget-registry.js содержит только общую с�
 Версия 1 с SHA-256 SQL и отдельной ledger. Применяется только отдельной командой; обычный старт сервера схему Beyond не создаёт. Несовпадение checksum/неизвестная версия блокируют миграцию. Откат пустых таблиц транзакционный; непустых — запрещён. Для них: выключение флагов и возврат к старому коду с сохранением таблиц.
 
 Cloud потребует объектных ссылок/ACL и безопасного удаления. Dev — scoped secrets, worker и SSRF guard. Translate — реальный провайдер, согласие и кеш с проверкой прав. Эти архитектуры ещё не реализованы.
+
+## Интеграция четырёх модулей
+Миграции1–4 применяются отдельной командой, прежние checksum не меняются. 1: Hub settings; 2: Cloud objects/files/versions/grants/audit; 3: Dev projects/keys/metrics/versions/reviews/webhooks/outbox/SDK consent/session/settings; 4: Translate global/chat prefs и private source-version cache. Ни одна миграция не меняет users password/coins/subscriptions или исходные messages.
+
+Beyond router регистрируется после family middleware; каждый модуль имеет свой gate и schema floor. Hub не обязателен: при выключенном Hub общий launcher показывает только включённые Cloud/Dev/Translate. Клиентские модальные модули загружаются лениво, визуальные токены общие; основная и beta навигация используют один entry point.
+
+Cloud локально разделяет физический объект и логическую запись/версии; imports удерживают media, chat sends используют hard link и прежний postError. Private content всегда проверяет доступ, no-store, MIME whitelist/sandbox. Существующий media backend сохранён; S3/resumable/public links пока отсутствуют.
+
+Новый Bearer Bot API выполняется теми же handlers старого Bot API. SDK API отдельный узкий scoped transport, не второй чатовый API; SDK session привязана к основной login session в БД, исходный cookie/token не передаётся iframe. Webhook outbox криптографически защищён, DNS привязан к проверенному публичному IPv4. При глобальном отключении Dev worker приостанавливается без удаления pending данных. При действительном отзыве доступа/удалении source private delivery отменяется.
+
+Translate provider настроен только окружением сервера; внешний consent привязан к identity/version провайдера. Source/cache права повторно проверяются после await. Клиент не сохраняет private translations в глобальном SW. Server-side cache scoped user/message/version/target/provider. Никаких fake backend responses или paid APIs в приложении нет.

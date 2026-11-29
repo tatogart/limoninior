@@ -38,10 +38,10 @@ test('webhook SSRF checks reject private DNS/IP, credentials, redirects by desig
  const box=secretBox(Buffer.alloc(32,7).toString('base64')),encrypted=box.encrypt('private');assert.equal(box.decrypt(encrypted),'private');assert.notEqual(encrypted,'private');assert.equal(signature('secret','100','{}'),signature('secret','100','{}'));
 });
 test('webhook outbox retries with stable event IDs and cancels private payloads when membership is revoked',async()=>{
- const p=store.list(1).find(p=>p.kind==='bot');let calls=0;const ids=[];
- const service=createWebhookService(db,{key:Buffer.alloc(32,8).toString('base64'),store,enabledFor:()=>true,clock:()=>time,validate:async()=>{},deliver:async(_url,args)=>{ids.push(args.eventId);return ++calls===1?503:200;}});
+ const p=store.list(1).find(p=>p.kind==='bot');let calls=0,active=true;const ids=[];
+ const service=createWebhookService(db,{key:Buffer.alloc(32,8).toString('base64'),store,enabledFor:()=>true,clock:()=>time,active:()=>active,validate:async()=>{},deliver:async(_url,args)=>{ids.push(args.eventId);return ++calls===1?503:200;}});
  const created=await service.configure(1,p.id,{url:'https://example.org/hook',events:['test','message.received']});assert.ok(created.secret);assert.equal(service.config(1,p.id).secret,undefined);
- const eventId=service.test(1,p.id);await service.tick();assert.equal(service.history(1,p.id)[0].status,'pending');time+=3000;await service.tick();assert.equal(service.history(1,p.id)[0].status,'delivered');assert.deepEqual(ids,[eventId,eventId]);
+ const eventId=service.test(1,p.id);active=false;await service.tick();assert.equal(calls,0);assert.equal(service.history(1,p.id)[0].status,'pending');active=true;await service.tick();assert.equal(service.history(1,p.id)[0].status,'pending');time+=3000;await service.tick();assert.equal(service.history(1,p.id)[0].status,'delivered');assert.deepEqual(ids,[eventId,eventId]);
  const mid=Number(q("INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(1,1,'private',0)").run().lastInsertRowid);
  service.enqueue(p.id,{type:'message.received',message:{message_id:mid,text:'private'}},{botId:3,chatId:1});
  q('DELETE FROM chat_members WHERE user_id=3').run();await service.tick();assert.equal(service.history(1,p.id)[0].status,'cancelled');assert.equal(calls,2);

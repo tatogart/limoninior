@@ -29,7 +29,7 @@ export function registerCloud(api,{db,config,gate,uploadFile,fileLimitMB,activeP
  api.get('/beyond/cloud/files/:id/content',wrap((req,res)=>{
   const blob=store.download(req.user.id,req.params.id,req.query.version?Number(req.query.version):null);
   const preview=req.query.preview==='1'&&/^(image\/(png|jpeg|gif|webp)|audio\/(ogg|mpeg)|video\/mp4|application\/pdf|text\/plain)$/.test(blob.mime);
-  res.set({'Content-Type':preview?blob.mime:'application/octet-stream','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'; frame-ancestors 'self'",'Content-Disposition':`${preview?'inline':'attachment'}; filename="download"; filename*=UTF-8''${encodeURIComponent(blob.name)}`});
+  res.set({'Content-Type':preview?blob.mime:'application/octet-stream','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'; frame-ancestors 'self'",'Content-Disposition':`${preview?'inline':'attachment'}; filename="download"; filename*=UTF-8''${encodeURIComponent(blob.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase())}`});
   res.sendFile(storage.resolve(blob.backend,blob.filename),{cacheControl:false},error=>{if(error&&!res.headersSent)res.status(404).json({error:'cloud_not_found'});});
  }));
  if(shareSources)api.post('/chats/:id/cloud-files',gate('limo_cloud_enabled'),wrap((req,res)=>{

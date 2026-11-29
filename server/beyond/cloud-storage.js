@@ -17,7 +17,7 @@ export function sniffCloudMime(buffer){
  if(buffer.subarray(0,4).toString()==='OggS')return 'audio/ogg';
  if(buffer.subarray(4,8).toString()==='ftyp')return 'video/mp4';
  if(buffer.subarray(0,3).toString()==='ID3')return 'audio/mpeg';
- if(buffer.length&&!buffer.includes(0)){try{new TextDecoder('utf-8',{fatal:true}).decode(buffer);return 'text/plain';}catch{}}
+ if(buffer.length&&!buffer.includes(0)){try{new TextDecoder('utf-8',{fatal:true}).decode(buffer,{stream:true});return 'text/plain';}catch{}}
  return 'application/octet-stream';
 }
 export function createCloudStorage(dataDir){

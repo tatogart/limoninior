@@ -35,3 +35,6 @@ Node 24.22.3, один локальный прогон; время не бенч
 
 ## Translate 5A
 227/227 тестов проходят, полный синтаксический check232 файлов успешен, сборка be6e0142cc7f4d69. Проверены explicit external consent до передачи приватного текста, immutable original, cache isolation/edit invalidation/delete cascade, запрет доступа после выхода из чата и во время provider await, opt-in/excluded languages даже с manual cache, formatting/code/URL/commands/emoji preservation. Реальный локальный HTTP fixture проверяет adapter protocol/languages/detect/translate/server-only key. Это не настоящий переводческий движок и его тесты не доказывают качество перевода. Реальный основной HTTP API без configured provider возвращает available=false/languages=[] и503 translation_unavailable, а не fake output. Browser/device UI и настоящий внешний provider не проверены.
+
+## Финальная проверка checkpoint
+Повторный полный прогон после server hardening: 227/227, duration5137ms. Дополнительно проверены Cloud filename malformed UTF16, UTF8 prefix sniffing/header encoding и сохранение pending webhook при глобальном disable. Никаких production endpoints для этого прогона не использовалось. Browser-runtime/реальные телефоны всё ещё недоступны; release candidate не объявлен.

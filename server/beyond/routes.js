@@ -73,7 +73,7 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
 
   api.use('/beyond/dev',limiter);
   const enabledFor=uid=>{const owner=db.prepare('SELECT banned FROM users WHERE id=?').get(uid);if(!owner||owner.banned)return false;const p=devSources?.familyPolicy(uid);return !p?.bots&&!p?.paused&&(!p||!quietNow(p))&&beyondAccess('limo_dev_enabled',{userId:uid,betaAccess:!!betaGrant(null,uid),features:platform().features,policy});};
-  const dev=devSources?registerDev(api,{db,...devSources,gate,enabledFor}):null;
+  const dev=devSources?registerDev(api,{db,...devSources,gate,enabledFor,globalEnabled:()=>policy.schemaEnabled&&!policy.disabled&&platform().features.limo_dev_enabled===true}):null;
 
   const translate=translateSources?registerTranslate(api,{db,...translateSources,gate}):null;
 

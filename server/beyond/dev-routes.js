@@ -2,11 +2,11 @@ import {createMiniAppService,setMiniAppService} from './dev-sdk.js';
 import {createDevStore,DEV_SCOPES,devError} from './dev-store.js';
 import {createWebhookService} from './dev-webhooks.js';
 import {beyondSchemaReady} from './migrations.js';
-export function registerDev(api,{db,config,gate,enabledFor,setDevBotBridge,familyPolicy,blockedBetween,themeFor}){
+export function registerDev(api,{db,config,gate,enabledFor,setDevBotBridge,familyPolicy,blockedBetween,themeFor,globalEnabled}){
  const store=createDevStore(db,{enabledFor});
  const apps=createMiniAppService(db,{config:config.miniapps,parentOrigin:config.appOrigin,enabledFor,allowedUser:(uid,owner)=>!blockedBetween(uid,owner)&&!familyPolicy(uid)?.games,themeFor});
  setMiniAppService(apps);
- const hooks=createWebhookService(db,{key:process.env.BEYOND_DEV_ENCRYPTION_KEY,store,enabledFor});
+ const hooks=createWebhookService(db,{key:process.env.BEYOND_DEV_ENCRYPTION_KEY,store,enabledFor,active:globalEnabled});
  api.use('/beyond/dev',gate('limo_dev_enabled'),(req,res,next)=>{if(familyPolicy(req.user.id)?.bots)return res.status(403).json({error:'family_restricted'});if(!beyondSchemaReady(db,3))return res.status(503).json({error:'beyond_schema_required'});next();});
  const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){if(!e.code?.startsWith('dev_'))return next(e);res.status(e.status||400).json({error:e.code});}};
  api.get('/beyond/dev',wrap((req,res)=>res.json({projects:store.list(req.user.id),bots:store.bots(req.user.id),scopes:DEV_SCOPES,webhooksAvailable:hooks.available})));

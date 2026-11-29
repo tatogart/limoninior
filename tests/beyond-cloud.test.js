@@ -18,7 +18,7 @@ test('quota checks and folder/file changes persist atomically; names and cycles 
  assert.equal(store.list(1,{folder:folder.id}).items[0].id,file.id);
  assert.equal(store.list(2).items.length,0);assert.throws(()=>store.download(2,file.id),/cloud_not_found/);
  assert.throws(()=>store.update(1,folder.id,{parentId:folder.id,revision:1}),/cloud_bad_tree/);
- assert.throws(()=>store.folder(1,{name:'../path'}),/cloud_bad_name/);
+ assert.throws(()=>store.folder(1,{name:'../path'}),/cloud_bad_name/);assert.throws(()=>store.folder(1,{name:'\ud800'}),/cloud_bad_name/);
  assert.throws(()=>store.update(1,file.id,{name:'lost',revision:0}),/cloud_conflict/);
  assert.throws(()=>add(1,'overquota',null,1001),/cloud_quota_exceeded/);
  assert.equal(store.list(1,{search:'overquota'}).items.length,0);

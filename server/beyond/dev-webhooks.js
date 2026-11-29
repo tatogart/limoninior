@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import {devError} from './dev-store.js';
 import {secretBox,resolveWebhook,postWebhook} from './webhook-security.js';
-export function createWebhookService(db,{key,store,enabledFor,clock=Date.now,deliver=postWebhook,validate=resolveWebhook}={}){
+export function createWebhookService(db,{key,store,enabledFor,clock=Date.now,active=()=>true,deliver=postWebhook,validate=resolveWebhook}={}){
  const box=secretBox(key),q=sql=>db.prepare(sql);let timer,busy=false;
  function owned(uid,pid){return store.project(uid,pid);}
  function prune(){q("DELETE FROM beyond_dev_deliveries WHERE status IN ('delivered','failed','cancelled') AND created_at<?").run(clock()-7*86400000);}
@@ -18,7 +18,7 @@ export function createWebhookService(db,{key,store,enabledFor,clock=Date.now,del
   enqueue(pid,event,{botId=null,chatId=null}={}){if(!box)return;const w=q('SELECT * FROM beyond_dev_webhooks WHERE project_id=? AND enabled=1').get(pid);if(!w||!JSON.parse(w.events).includes(event.type))return;if(q("SELECT count(*) n FROM beyond_dev_deliveries WHERE webhook_id=? AND status='pending'").get(w.id).n>=1000)return;const id=crypto.randomUUID();q('INSERT INTO beyond_dev_deliveries(id,webhook_id,bot_id,chat_id,payload,next_at,created_at) VALUES(?,?,?,?,?,?,?)').run(id,w.id,botId,chatId,box.encrypt(JSON.stringify({...event,id})),clock(),clock());return id;},
   message(botId,chatId,message){if(!box)return;for(const p of q("SELECT id,owner_id FROM beyond_dev_projects WHERE bot_id=? AND status IN ('testing','published')").all(botId))if(enabledFor(p.owner_id))service.enqueue(p.id,{type:'message.received',message},{botId,chatId});},
   test(uid,pid){const p=owned(uid,pid);if(!['testing','published'].includes(p.status))throw devError('dev_testing_required',409);if(!box)throw devError('dev_encryption_required',503);return service.enqueue(pid,{type:'test',message:'Limochat webhook configuration test'});},
-  async tick(){if(!box||busy)return;busy=true;try{
+  async tick(){if(!box||busy||!active())return;busy=true;try{
    prune();const jobs=q(`SELECT d.*,w.url,w.secret,w.enabled,w.events,p.id project_id,p.owner_id,p.status project_status,p.scopes FROM beyond_dev_deliveries d JOIN beyond_dev_webhooks w ON w.id=d.webhook_id JOIN beyond_dev_projects p ON p.id=w.project_id WHERE d.status='pending' AND d.next_at<=? ORDER BY d.created_at LIMIT 10`).all(clock());
    for(const job of jobs){
     if(!job.enabled||!enabledFor(job.owner_id)||!['testing','published'].includes(job.project_status)||job.bot_id&&(!JSON.parse(job.scopes).includes('bot:updates')||!q('SELECT 1 FROM chat_members WHERE chat_id=? AND user_id=?').get(job.chat_id,job.bot_id))){q("UPDATE beyond_dev_deliveries SET status='cancelled',payload='' WHERE id=?").run(job.id);continue;}
