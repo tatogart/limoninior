@@ -29,6 +29,12 @@ main() {
   # упала, она повторится при следующем запуске таймера.
   deployed_rev=$(cat /opt/limoninior/.deployed-rev 2>/dev/null)
   remote_rev=$(git rev-parse "origin/$BRANCH")
+  local failed_rev
+  failed_rev=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).revision||"")}catch{}' "$data/nova-failed-release.json")
+  if [[ "$failed_rev" == "$remote_rev" && ! -f $flag ]]; then
+    write_status false "неудачный релиз остановлен; см. журнал обновления"
+    exit 0
+  fi
   if [[ "$deployed_rev" == "$remote_rev" && ! -f $flag ]]; then
     write_status true "актуальная версия"
     exit 0

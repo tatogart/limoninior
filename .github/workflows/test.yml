@@ -13,6 +13,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check deployment shell syntax
+        run: bash -n deploy/install.sh deploy/update.sh
       - run: npm test
       - name: Check JavaScript syntax
         run: find server public/js beta scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} \;

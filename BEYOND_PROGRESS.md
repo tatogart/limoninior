@@ -1,3 +1,13 @@
+# Актуальная точка: восстановление публикации через GitHub
+
+2026-11-29: пользователь разрешил production deployment и изменение рабочей claude/vibrant-ptolemy-f8v3rk. Старые запреты ниже относятся к предыдущим этапам.
+Рабочая среда недоступна; последние незакоммиченные install/rollback изменения не удалось прочитать. Они восстановлены по сохранённым решениям через GitHub в отдельном production candidate. Тесты запускаются GitHub Actions, результаты будут зафиксированы отдельно; локальный запуск не заявляется.
+Анонс Nova добавлен отдельным news-коммитом a0d79c777c562300ae4aa1cbf96c3f0d382e6821 в рабочую ветку после успешного CI46283471663. Фактический пост на VPS не подтверждён.
+Восстановлены backup/rehearsal/activation/health/code rollback, anti-retry failed marker и четыре regression tests. Никакая копия production DB из этой сессии не выполнялась.
+Следующая точка: дождаться CI кандидата, исправить ошибки; затем fast-forward рабочей ветки при неизменном expected SHA. Не объявлять deployment подтверждённым без live проверки. Cloud quota/provider/webhook secrets/origins не выдумывать. Все четыре модуля по-прежнему имеют ограничения из исходного отчёта.
+
+---
+
 # Beyond — актуальная точка продолжения
 
 Ветка feature/limochat-next-beyond, исходная база6f7fe002480de385ef9d99dcb1e0e24bb88bc3e7. Аудит, Foundation, Hub, Cloud, Dev и Translate сохранены отдельными коммитами. Основной сервер и Claude не менялись. Это существенный проверенный checkpoint, а не полный release candidate.

@@ -15,12 +15,12 @@ export async function initBeyond({me,socket,addNavigation,openChat,openMessage,o
   if(!enabled.hub){
    const actions=[enabled.cloud?['Limo Cloud',openCloud]:null,enabled.dev?['Limo Dev',openDev]:null,enabled.translate?[t('Перевод'),openTranslation]:null].filter(Boolean);
    if(actions.length===1)return actions[0][1]();
-   const {h,openModal}=await import('../ui.js');const {loadBeyondStyles}=await import('./hub.js');loadBeyondStyles();currentModal?.close();currentModal=openModal({title:'Limochat Beyond',className:'shell-screen beyond-screen',body:h('div',{class:'beyond-hub beyond-toolbar'},actions.map(([label,fn])=>h('button',{type:'button',class:'beyond-button',onclick:()=>fn().catch(()=>{})},label)))});currentModal.dialog.dataset.navigation='hub';return currentModal;
+   const {h,openModal}=await import('../ui.js');const {loadBeyondStyles}=await import('./hub.js');loadBeyondStyles();currentModal?.close();currentModal=openModal({title:'Limochat Nova',className:'shell-screen beyond-screen',body:h('div',{class:'beyond-hub beyond-toolbar'},actions.map(([label,fn])=>h('button',{type:'button',class:'beyond-button',onclick:()=>fn().catch(()=>{})},label)))});currentModal.dialog.dataset.navigation='hub';return currentModal;
   }
   currentModal?.close();const {openHub}=await import('./hub.js');
   currentModal=await openHub({me,socket,onOpenChat:openChat,onOpenMessage:openMessage,onSearch,capabilities:status.modules.hub.widgets,onOpenCloud:enabled.cloud?openCloud:null,onOpenDev:enabled.dev?openDev:null,onOpenTranslate:enabled.translate?openTranslation:null});return currentModal;
  };
- addNavigation(open,enabled.hub?'Hub':Object.values(enabled).filter(Boolean).length>1?'Beyond':enabled.cloud?'Cloud':enabled.dev?'Dev':t('Перевод'));
+ addNavigation(open,enabled.hub?'Hub':Object.values(enabled).filter(Boolean).length>1?'Nova':enabled.cloud?'Cloud':enabled.dev?'Dev':t('Перевод'));
  function remember(id){
   if(!enabled.hub)return;clearTimeout(rememberTimer);rememberTimer=setTimeout(async()=>{
    try{const fresh=await api.get('/beyond/hub/preferences');if(!disposed)preferences=await api.put('/beyond/hub/preferences',{...fresh,lastChatId:id});}catch{/* A missing/revoked chat never blocks ordinary navigation. */}

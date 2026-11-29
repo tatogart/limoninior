@@ -43,6 +43,30 @@ if [[ $need_node == 1 ]] || ! command -v caddy >/dev/null || ! command -v rsync 
   fi
 fi
 
+# Existing installations: stop writers, back up locally, rehearse migrations.
+NOVA_BACKUP=''
+NOVA_WAS_RUNNING=0
+nova_install_exit() {
+  local result=$?
+  trap - EXIT
+  if [[ $result -ne 0 ]]; then
+    if [[ -n "$NOVA_BACKUP" ]]; then
+      systemctl stop limoninior || true
+      node "$SRC_DIR/scripts/nova-release.mjs" rollback "$APP_DIR" "$NOVA_BACKUP" >&2 || true
+    fi
+    if [[ $NOVA_WAS_RUNNING == 1 ]]; then systemctl start limoninior || true; fi
+  fi
+  exit "$result"
+}
+trap nova_install_exit EXIT
+if [[ -f "$APP_DIR/.env" && -f "$APP_DIR/server/index.js" ]]; then
+  if systemctl is-active --quiet limoninior; then
+    NOVA_WAS_RUNNING=1
+    systemctl stop limoninior
+  fi
+  NOVA_BACKUP=$(node "$SRC_DIR/scripts/nova-release.mjs" backup "$APP_DIR" "$(git -C "$SRC_DIR" rev-parse HEAD)")
+fi
+
 echo "==> Файлы"
 id limoninior >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin limoninior
 mkdir -p "$APP_DIR/data" "$CONF_DIR"
@@ -104,6 +128,9 @@ if [[ -f deploy/admin-usernames.txt ]]; then
 fi
 # Secret for TURN (relay for calls behind NAT).
 grep -q '^TURN_SECRET=' .env || echo "TURN_SECRET=$(openssl rand -hex 24)" >> .env
+if [[ -n "$NOVA_BACKUP" ]]; then
+  node "$SRC_DIR/scripts/nova-release.mjs" activate "$APP_DIR"
+fi
 chown -R limoninior:limoninior "$APP_DIR/data"
 chown root:limoninior .env && chmod 640 .env
 chmod 700 "$APP_DIR/data"
@@ -167,6 +194,9 @@ ufw allow 49160:49200/udp >/dev/null
 ufw status | grep -q 'Status: active' || ufw --force enable >/dev/null
 
 systemctl restart limoninior
+if [[ -n "$NOVA_BACKUP" ]]; then
+  node "$SRC_DIR/scripts/nova-release.mjs" health "$APP_DIR"
+fi
 
 if [[ -n "${NEW_SECRET:-}" ]]; then
   echo
