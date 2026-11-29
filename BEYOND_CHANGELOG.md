@@ -10,3 +10,6 @@
 - Тесты: флаги, права, CAS между соединениями, перезапуск базы, реальные HTTP auth/Origin/account/family gates, миграции и сохранение исходных данных.
 
 Без новых npm-зависимостей, без изменения тарифов/экономики/токенов/основного сервера. Это промежуточный checkpoint, не релиз Beyond.
+
+## Hub 2A
+Ленивый редактор Hub и реальная навигация обоих клиентов, RU/EN, CAS conflict controls, offline layout-only persistence и отдельные data loaders. Переиспользованы workspace notes, release notes, group calls, существующие сообщения/задачи. Три новых data-security теста. Никакой публикации на основном сервере.

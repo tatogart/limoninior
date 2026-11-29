@@ -621,7 +621,16 @@ function startApp() {
   loadReminders();
   setTimeout(claimReferral, 1200);
   buildLayout();
-  loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink);
+  const explicitBeyondLink=location.pathname!=='/'||new URLSearchParams(location.search).has('chat');
+  loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).then(async()=>{
+    beyondClient?.dispose();
+    const {initBeyond}=await import('./beyond/client.js');
+    beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink,
+      addNavigation:()=>V.navigation.add('hub','community','Hub'),
+      openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
+      openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
+      onSearch:()=>afterHistory(()=>V.search.focus())});
+  }).catch(()=>{});
   try { connectSocket(); } catch (e) { console.error('Realtime initialization failed:',e.message); toast('Переписка загружена. Не удалось включить обновления в реальном времени.', 'error'); }
   maybeOfferPush();
   setInterval(() => { if (S.current) renderHeaderStatus(); }, 30_000);
@@ -658,6 +667,7 @@ function buildLayout() {
 }
 
 let rootNavigationEpoch=0;
+let beyondClient=null;
 function initRootNavigation(){
   V.navigationObserver?.disconnect();
   const sync=()=>{const dialogs=[...document.querySelectorAll('#modals > .modal-backdrop.show > .modal')];const top=dialogs.at(-1);const section=top?.dataset.navigation||'chats';V.navigation.select(section);V.navigation.el.hidden=interfaceMode(S.settings)==='legacy'||(top?!top.classList.contains('shell-screen'):V.layout.classList.contains('chat-open')&&matchMedia('(max-width: 760px)').matches);};
@@ -673,6 +683,7 @@ function navigateRoot(section){
   afterHistory(async()=>{
     if(epoch!==rootNavigationEpoch)return;
     let modal;
+    if(section==='hub')modal=await beyondClient?.open();
     if(section==='profile')modal=await ownProfilePreview();
     if(section==='settings')modal=interfaceMode(S.settings)==='legacy'?settingsModal():openSettingsHome();
     if(section==='contacts')modal=openContacts();
@@ -1266,6 +1277,7 @@ function openChat(id, { fromHistory = false } = {}) {
   closeChatSearch();
   if (V.panel && panelRelease) togglePanel(false);
   const wasOpen = !!S.current;
+  beyondClient?.remember(id);
   workspaceOpened(id);
   S.current = id;
   S.reply = null;

@@ -10,8 +10,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, body, {keepalive=false}={}) {
-  const opts = { method, credentials: 'same-origin', headers: {},...(keepalive?{keepalive:true}:{}) };
+async function request(method, url, body, {keepalive=false,signal}={}) {
+  const opts = { ...(signal?{signal}:{}), method, credentials: 'same-origin', headers: {},...(keepalive?{keepalive:true}:{}) };
   if(activeAccountId)opts.headers['X-Limochat-Account']=String(activeAccountId);
   if (body instanceof FormData) {
     opts.body = body;
@@ -22,7 +22,8 @@ async function request(method, url, body, {keepalive=false}={}) {
   let res;
   try {
     res = await fetch(url, opts);
-  } catch {
+  } catch (error) {
+    if(error.name==='AbortError')throw error;
     throw new ApiError(0, 'network');
   }
   let data = null;
@@ -34,11 +35,11 @@ async function request(method, url, body, {keepalive=false}={}) {
 }
 
 export const api = {
-  get: (url) => request('GET', `/api${url}`),
+  get: (url,options) => request('GET', `/api${url}`,undefined,options),
   post: (url, body = {}) => request('POST', `/api${url}`, body),
   patch: (url, body = {}) => request('PATCH', `/api${url}`, body),
   put: (url, body = {}, options) => request('PUT', `/api${url}`, body, options),
-  del: (url) => request('DELETE', `/api${url}`),
+  del: (url,body) => request('DELETE', `/api${url}`,body),
 };
 
 export const ERRORS = {

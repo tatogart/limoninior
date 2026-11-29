@@ -16,7 +16,7 @@ import {registerPostcards} from './postcards.js';
 import {registerCollectibles,selectedCollectible,profileGiftInventory,visibleGiftCount} from './collectibles.js';
 import {registerStudio,subscribed,animatedAllowed} from './studio.js';
 import {registerModerator,isModerator} from './moderator.js';
-import {registerFamily} from './family.js';
+import {registerFamily,familyPolicy} from './family.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
@@ -734,7 +734,7 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
-registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser});
+registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan}});
 api.post('/chats/:id/polls',featureGate('extras'));
 registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});
