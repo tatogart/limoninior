@@ -1,4 +1,4 @@
-import { WIDGETS, defaultLayout } from '../../public/js/beyond/widget-registry.js';
+import { WIDGETS, defaultLayout } from './archived-layout-schema.js';
 
 export const HUB_LIMITS = Object.freeze({ layouts: 12, widgets: 24, name: 80 });
 const own = (o, k) => Object.hasOwn(o, k);
