@@ -42,3 +42,7 @@ Node 24.22.3, один локальный прогон; время не бенч
 
 ## Nova production recovery — 2026-11-29
 GitHub Actions46285050960 и46285166019: 231/231 tests, shell syntax, JS syntax, installed client build passed. Production run46285246446: test job success, live-smoke141416291533 success against actual public /api/config and /api/beyond/status. Observed release4fb2f6f, fingerprinted client, unauthorized401. No authenticated browser/mobile E2E, private account inspection or real translation provider test was performed. Latest anti-retry rollback fix has a regression assertion and must pass the same CI before promotion.
+
+
+## Завершение публикации Nova — 2026-11-29
+Production commit a03d5a2f48264dd8742a07be966f9ef191b1d228 подтверждён live-smoke141416993189 (run46285469609, success): version a03d5a2 от29.11.2026 19:41, clientBuild c58656ce66bb2416, unauthenticated /api/beyond/status=401. CI231/231, syntax и installed client build прошли. Последнее исправление anti-retry rollback опубликовано. Эти проверки не заменяют authenticated browser/mobile/provider QA; ограничения из отчёта остаются. Данная запись меняет только документацию feature-ветки и не запускает ещё одну установку production.

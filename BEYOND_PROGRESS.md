@@ -49,3 +49,7 @@ Remote feature/limochat-next-beyond обновлён только до Hub-ко�
 Все сохранённые этапы текущего checkpoint отправлены в feature/limochat-next-beyond, remote head61bf46e3db15e983dcfe93098d83dcb4a6cc3ff5, дерево4e9660cf548fe81040f36394500157b8192226d5 совпало с локальным. GitHub Actions46279132543/46279126942 завершились success. Это не полный release и не deployment: main/Claude/основной сервер не изменены.
 
 Анонс Limochat Nova согласован и сохранён в marketing/limochat-nova-announcement.md. В браузере доступен только GPTTESTER @CHATGPT; в канале видна кнопка подписки и нет поля публикации. Отправка поста не выполнена: требуется вход через штатный интерфейс в аккаунт с правами публикации. Никакие права аккаунтов не менялись. Старые записи о блокировке auto-review являются историей и больше не описывают текущий статус отправки кода.
+
+
+## Завершение публикации Nova — 2026-11-29
+Production commit a03d5a2f48264dd8742a07be966f9ef191b1d228 подтверждён live-smoke141416993189 (run46285469609, success): version a03d5a2 от29.11.2026 19:41, clientBuild c58656ce66bb2416, unauthenticated /api/beyond/status=401. CI231/231, syntax и installed client build прошли. Последнее исправление anti-retry rollback опубликовано. Эти проверки не заменяют authenticated browser/mobile/provider QA; ограничения из отчёта остаются. Данная запись меняет только документацию feature-ветки и не запускает ещё одну установку production.
