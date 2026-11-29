@@ -622,15 +622,17 @@ function startApp() {
   setTimeout(claimReferral, 1200);
   buildLayout();
   const explicitBeyondLink=location.pathname!=='/'||new URLSearchParams(location.search).has('chat');
-  loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).then(async()=>{
+  const requestedNova=new URLSearchParams(location.search).get('section')==='nova';
+  novaReady=loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).then(async()=>{
     beyondClient?.dispose();
     const {initBeyond}=await import('./beyond/client.js');
-    beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink,
+    beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink&&!requestedNova,
       addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,onRefresh:()=>{nodeCache.clear();if(S.current)renderMessages();},
       openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
       openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
       onSearch:()=>afterHistory(()=>V.search.focus())});
     if(S.current&&V.input){beyondClient?.attachComposer(curChat(),V.input);nodeCache.clear();renderMessages();}
+    if(requestedNova){if(beyondClient)await beyondClient.open();else toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке.','error');}
   }).catch(()=>{});
   try { connectSocket(); } catch (e) { console.error('Realtime initialization failed:',e.message); toast('Переписка загружена. Не удалось включить обновления в реальном времени.', 'error'); }
   maybeOfferPush();
@@ -669,6 +671,13 @@ function buildLayout() {
 
 let rootNavigationEpoch=0;
 let beyondClient=null;
+let novaReady=Promise.resolve();
+async function openNova(){
+  await novaReady;
+  if(beyondClient)return beyondClient.open();
+  toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке или повторите после восстановления сети.','error');
+}
+
 function initRootNavigation(){
   V.navigationObserver?.disconnect();
   const sync=()=>{const dialogs=[...document.querySelectorAll('#modals > .modal-backdrop.show > .modal')];const top=dialogs.at(-1);const section=top?.dataset.navigation||'chats';V.navigation.select(section);V.navigation.el.hidden=interfaceMode(S.settings)==='legacy'||(top?!top.classList.contains('shell-screen'):V.layout.classList.contains('chat-open')&&matchMedia('(max-width: 760px)').matches);};
@@ -3574,7 +3583,7 @@ async function toolsModal(){
     h('div',{class:'tools-hero'},h('img',{src:'/icons/icon.svg',alt:'',width:46,height:46}),h('div',{},h('small',{},'ВАШ LIMOCHAT'),h('h2',{},'Всё под рукой'),h('p',{},'Общение, подарки и ваши инструменты'))),
     h('label',{class:'tools-search-wrap'},icon('search'),search),
     h('p',{class:'tools-no-results',hidden:true},'Ничего не найдено. Попробуйте другое название.'),
-    group('Основное',row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
+    group('Основное',row('community','Limochat Nova',openNova),row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
     group('Общение и развлечения',row('gamepad','Мини-игры',gamesHub),featureOn('bots')?row('bot','Мои боты',myBotsModal):null,row('eye','Анонимные послания'+(S.anonUnread?' · '+S.anonUnread:''),()=>anonInbox()),row('megaphone','Каталог каналов',popularChannelsModal),row('plus','Создать группу или канал',()=>{const r=V.menuBtn.getBoundingClientRect();createMenu(r.left,r.bottom);})),
     group('Подарки и подписка',row('coin','Лимоны · '+(S.me.coins??0),myGiftsModal),row('crown',planById(S.me.sub)?.name||'Подписки Limochat',subscriptionsModal),row('gift','Коллекционные подарки',openCollectibles),row('gift','Пригласить друзей',referralModal)),
     group('Приложение',S.me.betaAccess?row('sparkles','Бета-сервер',()=>navigate('/beta')):null,row('moon','Сменить светлую / тёмную тему',()=>{S.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';saveSettings();}),row('sparkles','Сотрудничество',()=>window.open('/partners','_blank','noopener')),row('megaphone','Новости Limochat',async()=>{try{const r=await api.get('/news/channel');if(r.chat){upsertChat(r.chat);renderChatList();openChat(r.chat.id);}else openChannel(r.channel);}catch(e){toast(errorText(e),'error');}}),row('info','Справка',()=>window.open('/help','_blank','noopener')),!isStandalone()?row('download','Установить приложение',installApp):null,(S.me.isModerator||S.me.isAdmin)?row('shield','Модерация',moderatorPanel):null,row('logout','Выйти из аккаунта',async()=>{if(await confirmDialog('Выйти из аккаунта на этом устройстве?',{ok:'Выйти',danger:true}))logout();})))});
