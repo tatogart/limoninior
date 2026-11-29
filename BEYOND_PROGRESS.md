@@ -53,3 +53,7 @@ Remote feature/limochat-next-beyond обновлён только до Hub-ко�
 
 ## Завершение публикации Nova — 2026-11-29
 Production commit a03d5a2f48264dd8742a07be966f9ef191b1d228 подтверждён live-smoke141416993189 (run46285469609, success): version a03d5a2 от29.11.2026 19:41, clientBuild c58656ce66bb2416, unauthenticated /api/beyond/status=401. CI231/231, syntax и installed client build прошли. Последнее исправление anti-retry rollback опубликовано. Эти проверки не заменяют authenticated browser/mobile/provider QA; ограничения из отчёта остаются. Данная запись меняет только документацию feature-ветки и не запускает ещё одну установку production.
+
+
+## Видимый вход Nova — 2026-11-29
+После жалобы пользователя найден пропуск навигации: в legacy интерфейсе скрыта нижняя панель, tools не содержал Nova. Добавлен постоянный tools entry «Limochat Nova», ожидающий init; при недоступности показывает ошибку вместо молчаливого отсутствия. Прямой маршрут /?section=nova открывает раздел после инициализации и не конфликтует с сохранённым стартовым экраном. Production c26c797c181d8b750e0648075c75d6e4cd180c19; Actions46286142925 и46286239928 success. Live job141419413611 подтвердил version c26c797 от29.11.2026 19:49, clientBuild1852e33d5c01232a, unauthorized401 и все четыре platform flags=true. Authenticated UI/device QA всё ещё не выполнен. Наличие flags не означает готовность provider/quota инфраструктуры.
