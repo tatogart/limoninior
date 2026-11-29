@@ -1,0 +1,62 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import path from 'node:path';import net from 'node:net';import {DatabaseSync} from 'node:sqlite';
+test('main upgrade: private versioned drafts, quiz secrecy, community permissions and friend achievements',async()=>{
+ const dir=mkdtempSync(path.join(tmpdir(),'limo-upgrade-')),probe=net.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));const origin='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:String(port),APP_ORIGIN:origin,DATA_DIR:dir,NODE_ENV:'development'},stdio:['ignore','pipe','pipe']});let logs='';
+ try{
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(logs)),15000);child.stdout.on('data',b=>{logs+=b;if(logs.includes('listening')){clearTimeout(timer);resolve();}});child.stderr.on('data',b=>logs+=b);child.on('exit',code=>{clearTimeout(timer);reject(Error(code+' '+logs));});});
+ const request=async(method,url,body,cookie='')=>{const res=await fetch(origin+'/api'+url,{method,headers:{cookie,origin,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});const content=await res.text();let data;try{data=JSON.parse(content);}catch{throw Error(content);}return {status:res.status,data,cookie:res.headers.get('set-cookie')?.split(';')[0]};};
+ const register=async username=>request('POST','/auth/register',{username,name:username,password:'Password-123456'});
+ const a=await register('upgradealice'),b=await register('upgradebob'),c=await register('upgradeeve');for(const u of [a,b,c])assert.equal(u.status,200);
+ const a2=await request('POST','/auth/login',{username:'upgradealice',password:'Password-123456'});const chat=(await request('POST','/chats/private',{userId:b.data.user.id},a.cookie)).data.chat,id=chat.id;
+ assert.equal((await request('PUT','/drafts/'+id,{text:'  line\nnext  ',baseVersion:0},a.cookie)).status,200);
+ let drafts=(await request('GET','/drafts',undefined,a2.cookie)).data.drafts;assert.equal(drafts[0].text,'  line\nnext  ');assert.equal(drafts[0].version,1);
+ assert.equal((await request('GET','/drafts',undefined,b.cookie)).data.drafts.length,0);
+ const conflict=await request('PUT','/drafts/'+id,{text:'stale',baseVersion:0},a2.cookie);assert.equal(conflict.status,409);assert.equal(conflict.data.draft.text,drafts[0].text);
+ assert.equal((await request('PUT','/drafts/'+id,{text:'secret',baseVersion:0},c.cookie)).status,404);
+ assert.equal((await request('PUT','/drafts/'+id,{text:'',baseVersion:1},a.cookie)).data.draft.version,2);
+ assert.equal((await request('GET','/drafts',undefined,a2.cookie)).data.drafts[0].text,'');
+ assert.equal((await request('POST','/chats/'+id+'/polls',{question:'bad',options:['x','x']},a.cookie)).status,400);
+ const quiz=await request('POST','/chats/'+id+'/polls',{question:'2 + 2?',options:['3','4','5'],quiz:true,correctOption:1,explanation:'Two plus two'},a.cookie);assert.equal(quiz.status,200,JSON.stringify(quiz.data));const pid=quiz.data.message.id;
+ assert.equal((await request('GET','/polls/'+pid,undefined,c.cookie)).status,404);
+ let view=(await request('GET','/polls/'+pid,undefined,b.cookie)).data.poll;assert.equal(view.correctOption,undefined);assert.equal(view.counts,null);
+ const messages=(await request('GET','/chats/'+id+'/messages',undefined,b.cookie)).data.messages;assert.equal(messages.find(m=>m.id===pid).poll.correctOption,undefined);
+ view=(await request('POST','/polls/'+pid+'/vote',{options:[0]},b.cookie)).data.poll;assert.equal(view.correctOption,1);assert.equal(view.total,1);assert.deepEqual(view.myOptions,[0]);assert.ok(!JSON.stringify(view).includes('userId'));
+ assert.equal((await request('POST','/polls/'+pid+'/vote',{options:[1]},b.cookie)).status,409);
+ assert.equal((await request('POST','/polls/'+pid+'/close',{},b.cookie)).status,403);
+ assert.equal((await request('POST','/polls/'+pid+'/close',{},a.cookie)).status,200);
+ assert.equal((await request('POST','/polls/'+pid+'/vote',{options:[1]},a.cookie)).status,409);
+ const normal=(await request('POST','/chats/'+id+'/polls',{question:'Choose',options:['A','B','C'],multiple:true},a.cookie)).data.message.id;
+ assert.equal((await request('POST','/polls/'+normal+'/vote',{options:[0,2]},b.cookie)).data.poll.total,1);
+ view=(await request('POST','/polls/'+normal+'/vote',{options:[1]},b.cookie)).data.poll;assert.equal(view.total,1);assert.deepEqual(view.counts,[0,1,0]);
+ const made=await request('POST','/communities',{title:'Upgrade community'},a.cookie);assert.equal(made.status,200);const cm=made.data.community,cid=cm.id;
+ assert.equal((await request('POST','/communities/invite/'+cm.inviteToken+'/join',{},b.cookie)).status,200);
+ assert.equal((await request('GET','/communities/'+cid+'/upgrade',undefined,c.cookie)).status,404);
+ assert.equal((await request('POST','/communities/'+cid+'/roles',{name:'Bad',color:'#111111',canEvents:true},b.cookie)).status,403);
+ const role=(await request('POST','/communities/'+cid+'/roles',{name:'Организатор',color:'#ab12ef',canEvents:true},a.cookie)).data.id;
+ assert.equal((await request('PUT','/communities/'+cid+'/members/'+b.data.user.id+'/label',{roleId:role},a.cookie)).status,200);
+ assert.equal((await request('GET','/communities/'+cid,undefined,b.cookie)).data.community.role,'member');
+ const meta=(await request('GET','/communities/'+cid+'/upgrade',undefined,b.cookie)).data;assert.equal(meta.canManage,false);assert.equal(meta.canEvents,true);
+ const textChannel=cm.channels.find(ch=>ch.kind==='text');const members=(await request('GET','/chats/'+textChannel.id,undefined,a.cookie)).data.members;assert.equal(members.find(u=>u.id===b.data.user.id).communityRoles[cid][0].name,'Организатор');
+ assert.equal((await request('PATCH','/communities/'+cid+'/appearance',{color:'#12ab34',banner:'Welcome'},b.cookie)).status,403);
+ assert.equal((await request('PATCH','/communities/'+cid+'/appearance',{color:'#12ab34',banner:'Welcome'},a.cookie)).status,200);
+ const fresh=(await request('GET','/communities/'+cid,undefined,a.cookie)).data.community;assert.equal(fresh.color,'#12ab34');assert.equal(fresh.banner,'Welcome');
+ assert.equal((await request('POST','/communities/'+cid+'/sections',{name:'Wrong',chatIds:[id]},a.cookie)).status,400);
+ const section=await request('POST','/communities/'+cid+'/sections',{name:'Наш раздел',chatIds:[fresh.channels[0].id]},a.cookie);assert.equal(section.status,200);
+ assert.equal((await request('GET','/communities/'+cid,undefined,b.cookie)).data.community.sections[0].chatIds[0],fresh.channels[0].id);
+ const event=await request('POST','/communities/'+cid+'/events',{title:'Встреча',description:'QA event',startsAt:Date.now()+3600000},b.cookie);assert.equal(event.status,200);
+ for(let i=0;i<2;i++)assert.equal((await request('POST','/communities/'+cid+'/events/'+event.data.id+'/attend',{going:true},a.cookie)).status,200);
+ assert.equal((await request('GET','/communities/'+cid+'/upgrade',undefined,a.cookie)).data.events[0].guests,1);
+ assert.equal((await request('DELETE','/communities/'+cid+'/roles/'+role,undefined,a.cookie)).status,200);
+ assert.equal((await request('POST','/communities/'+cid+'/events',{title:'No longer allowed',startsAt:Date.now()+3600000},b.cookie)).status,403);
+ assert.equal((await request('DELETE','/communities/'+cid+'/events/'+event.data.id,undefined,b.cookie)).status,200);
+ assert.equal((await request('POST','/communities/'+cid+'/events/'+event.data.id+'/attend',{going:true},a.cookie)).status,409);
+ await request('PATCH','/me/profile',{tags:['Игры','Музыка']},a.cookie);await request('PATCH','/me/profile',{tags:['игры','Кино']},b.cookie);
+ await request('POST','/chats/'+id+'/messages',{text:'Hello'},b.cookie);
+ const card=await request('GET','/friends/'+b.data.user.id+'/card',undefined,a.cookie);assert.equal(card.status,200);assert.deepEqual(card.data.commonInterests,['Игры']);assert.ok(card.data.achievements.some(x=>x.id==='hello'));assert.ok(card.data.achievements.some(x=>x.id==='community'));
+ assert.equal((await request('GET','/friends/'+b.data.user.id+'/card',undefined,c.cookie)).status,404);
+ assert.equal((await request('DELETE','/communities/'+cid+'/sections/'+section.data.id,undefined,a.cookie)).status,200);
+ assert.equal((await request('GET','/chats/'+fresh.channels[0].id,undefined,a.cookie)).status,200);
+ const db=new DatabaseSync(path.join(dir,'limoninior.db'));try{db.prepare('INSERT INTO family_links(child,parent,controls) VALUES(?,?,?)').run(b.data.user.id,a.data.user.id,JSON.stringify({paused:true}));assert.equal((await request('GET','/drafts',undefined,b.cookie)).status,403);assert.equal((await request('POST','/polls/'+normal+'/vote',{options:[1]},b.cookie)).status,403);}finally{db.close();}
+
+ }finally{child.kill();await new Promise(r=>child.exitCode!==null?r():child.once('exit',r));rmSync(dir,{recursive:true,force:true});}
+});
