@@ -59,7 +59,6 @@ function patchEnvironment(app,patch){
 }
 export function backupInstallation(app,revision='unknown'){
  const {filename,env}=installation(app);
- check(env.BEYOND_DISABLED!=='1'&&process.env.BEYOND_DISABLED!=='1','emergency_stop_enabled');
  const root=path.join(path.dirname(app),'limoninior-backups');
  fs.mkdirSync(root,{recursive:true,mode:0o700});
  check(fs.realpathSync(root)===root,'symlink_backup_root');
@@ -94,6 +93,23 @@ export function activateInstallation(app){
  });
  patchEnvironment(app,{BEYOND_SCHEMA_ENABLED:'1',BEYOND_BETA_ONLY:'0',BEYOND_ROLLOUT_PERCENT:'100'});
  return {activated:true};
+}
+export function withdrawInstallation(app){
+ const {filename}=installation(app);
+ open(filename,db=>{
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   const row=db.prepare("SELECT value FROM kv WHERE key='platform'").get();
+   const platform=row?JSON.parse(row.value):{};
+   const features=platform.features||{};
+   for(const key of ['limo_hub_enabled','limo_cloud_enabled','limo_dev_enabled','limo_translate_enabled'])features[key]=false;
+   platform.features=features;
+   db.prepare("INSERT INTO kv(key,value) VALUES('platform',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(platform));
+   db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error;}
+ });
+ patchEnvironment(app,{BEYOND_DISABLED:'1',BEYOND_SCHEMA_ENABLED:'0',BEYOND_ROLLOUT_PERCENT:'0'});
+ return {withdrawn:true,dataDeleted:false};
 }
 export function rollbackInstallation(app,backup){
  installation(app);
@@ -137,8 +153,8 @@ export async function healthInstallation(app){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
   const [action,app,extra]=process.argv.slice(2);
-  check(['backup','activate','rollback','health'].includes(action)&&app,'invalid_arguments');
-  const result=action==='backup'?backupInstallation(app,extra):action==='activate'?activateInstallation(app):action==='rollback'?rollbackInstallation(app,extra):await healthInstallation(app);
+  check(['backup','activate','withdraw','rollback','health'].includes(action)&&app,'invalid_arguments');
+  const result=action==='backup'?backupInstallation(app,extra):action==='activate'?activateInstallation(app):action==='withdraw'?withdrawInstallation(app):action==='rollback'?rollbackInstallation(app,extra):await healthInstallation(app);
   console.log(typeof result==='string'?result:JSON.stringify(result));
  }catch(error){console.error(error.code||error.message);process.exitCode=1;}
 }

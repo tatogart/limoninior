@@ -11,6 +11,7 @@ for(let attempt=0;attempt<36;attempt++){
    const short=observed.split(' ')[0];
    if(/^[a-f0-9]{7,40}$/.test(short)&&revision.startsWith(short)){
     assert.match(config.clientBuild,/^[a-f0-9]{16}$/);
+    for(const key of ['limo_hub_enabled','limo_cloud_enabled','limo_dev_enabled','limo_translate_enabled'])assert.equal(config.platform?.features?.[key],false,'Withdrawn feature must remain off');
     const gated=await fetch(origin+'api/beyond/status',{signal:AbortSignal.timeout(5000)});
     assert.equal(gated.status,401,'Beyond API must require authentication');
     console.log(JSON.stringify({healthy:true,version:observed,clientBuild:config.clientBuild,unauthenticatedStatus:gated.status,novaFlags:Object.fromEntries(['limo_hub_enabled','limo_cloud_enabled','limo_dev_enabled','limo_translate_enabled'].map(key=>[key,config.platform?.features?.[key]]))}));

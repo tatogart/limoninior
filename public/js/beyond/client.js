@@ -1,6 +1,8 @@
 import {api} from '../api.js';
 import {t} from './i18n.js';
 export async function initBeyond({me,socket,addNavigation,openChat,openMessage,onSearch,getChats=()=>[],onNotice=()=>{},onRefresh=()=>{},restore=true}){
+ // Public UI withdrawn pending complete redesign and review.
+ return null;
  const status=await api.get('/beyond/status');
  const enabled={hub:status.features.limo_hub_enabled&&status.modules.hub.interfaceAvailable,cloud:status.features.limo_cloud_enabled&&status.modules.cloud.available,dev:status.features.limo_dev_enabled&&status.modules.dev.available,translate:status.features.limo_translate_enabled&&status.modules.translate.available};
  if(!Object.values(enabled).some(Boolean))return null;

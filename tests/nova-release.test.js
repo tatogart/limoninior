@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {backupInstallation,activateInstallation,rollbackInstallation,readEnvironment,healthInstallation} from '../scripts/nova-release.mjs';
+import {backupInstallation,activateInstallation,rollbackInstallation,readEnvironment,healthInstallation,withdrawInstallation} from '../scripts/nova-release.mjs';
 import http from 'node:http';
 
 function fixture(){
@@ -81,7 +81,7 @@ test('Nova refuses emergency stop and custom storage before changing data',()=>{
  const f=fixture();
  try{
   fs.appendFileSync(path.join(f.app,'.env'),'BEYOND_DISABLED=1\nBEYOND_DISABLED=0\n');
-  assert.throws(()=>backupInstallation(f.app),/emergency_stop/);
+  assert.ok(backupInstallation(f.app),'Backup must remain available during emergency stop');
   assert.throws(()=>activateInstallation(f.app),/emergency_stop/);
   fs.writeFileSync(path.join(f.app,'.env'),'DATA_DIR=elsewhere\n');
   assert.throws(()=>backupInstallation(f.app),/custom_data_dir/);
@@ -95,4 +95,23 @@ test('Nova health checks the actual release version over loopback',async()=>{
   fs.appendFileSync(path.join(f.app,'.env'),'PORT='+server.address().port+'\n');
   assert.deepEqual(await healthInstallation(f.app),{healthy:true});
  }finally{await new Promise(resolve=>server.close(resolve));f.clean();}
+});
+
+test('Nova withdrawal closes flags and rollout without deleting layouts, messages or coins',()=>{
+ const f=fixture();
+ try{
+  activateInstallation(f.app);
+  const before=new DatabaseSync(path.join(f.app,'data/limoninior.db'));
+  before.exec("INSERT INTO beyond_hub_layouts VALUES(1,'keep','Saved','{}',1,1)");before.close();
+  assert.deepEqual(withdrawInstallation(f.app),{withdrawn:true,dataDeleted:false});
+  const db=new DatabaseSync(path.join(f.app,'data/limoninior.db'));
+  assert.equal(db.prepare('SELECT count(*) n FROM beyond_hub_layouts').get().n,1);
+  assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,1);
+  assert.equal(db.prepare('SELECT coins FROM users').get().coins,980950);
+  const platform=JSON.parse(db.prepare("SELECT value FROM kv WHERE key='platform'").get().value);
+  for(const key of ['limo_hub_enabled','limo_cloud_enabled','limo_dev_enabled','limo_translate_enabled'])assert.equal(platform.features[key],false);
+  assert.equal(platform.registration,false);db.close();
+  assert.equal(readEnvironment(f.app).BEYOND_DISABLED,'1');
+  assert.equal(readEnvironment(f.app).BEYOND_SCHEMA_ENABLED,'0');
+ }finally{f.clean();}
 });
