@@ -31,6 +31,7 @@ function append(el, children) {
 // ---------- icons (static, trusted markup) ----------
 
 const ICONS = {
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>',
   star:'<path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2L3 9.6l6.3-.9Z"/>',
   cloud:'<path d="M7 18h11a4 4 0 0 0 .4-8 6.5 6.5 0 0 0-12.4-1A4.5 4.5 0 0 0 7 18Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

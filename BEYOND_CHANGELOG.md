@@ -19,3 +19,6 @@
 
 ## Dev 4A
 Портал проектов и прежних ботов; scoped hashed keys и Bearer Bot API без изменений старых токенов; lifecycle/moderation, metrics/version metadata, webhook message/test с безопасной очередью/подписью/SSRF guard. Mini Apps SDK: отдельный origin, consent, scoped session tied to login, user/theme/settings/notifications и реальные примеры. Часть расширенных portal/SDK возможностей ещё не реализована; см. LIMO_DEV.md.
+
+## Translate 5A
+Provider adapter/consent/cache/schema4; ручной, исходящий и opt-in visible incoming перевод, RU/EN, RTL, formatting/code/URL/emoji preservation. Нет фиктивного provider/языков/перевода. Обычная отправка независима. Пять новых тестов + HTTP unavailable case. Реальная модель/дополнительный контент/offline/device E2EE ещё не подключены.

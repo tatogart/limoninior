@@ -1,0 +1,29 @@
+import crypto from 'node:crypto';
+export const translationError=(code,status=400)=>Object.assign(new Error(code),{code,status});
+const localHost=hostname=>hostname==='localhost'||hostname==='[::1]'||/^127\./.test(hostname);
+export function readTranslationConfig(env=process.env){
+ const disabled={configured:false,name:'LibreTranslate',external:true,reason:'provider_unconfigured'};
+ if(!env.BEYOND_TRANSLATE_URL)return Object.freeze(disabled);
+ try{const url=new URL(env.BEYOND_TRANSLATE_URL),local=env.BEYOND_TRANSLATE_LOCAL==='1';if(url.username||url.password||url.search||url.hash||!['https:','http:'].includes(url.protocol)||local&&!localHost(url.hostname)||url.protocol==='http:'&&(!local||!localHost(url.hostname)))return Object.freeze({...disabled,reason:'provider_configuration_invalid'});
+  const endpoint=url.href.replace(/\/$/,'')+'/',version=String(env.BEYOND_TRANSLATE_PROVIDER_VERSION||'1').slice(0,80);
+  return Object.freeze({configured:true,endpoint,apiKey:env.BEYOND_TRANSLATE_API_KEY||'',name:String(env.BEYOND_TRANSLATE_NAME||'LibreTranslate').slice(0,80),external:!local,version,id:crypto.createHash('sha256').update(endpoint+'\0'+version).digest('hex'),timeout:8000,maxText:4096,cacheSeconds:Math.max(60,Math.min(86400,Number(env.BEYOND_TRANSLATE_CACHE_SECONDS)||86400))});
+ }catch{return Object.freeze({...disabled,reason:'provider_configuration_invalid'});}
+}
+async function jsonLimited(response){let bytes=0;const chunks=[];const reader=response.body?.getReader();if(!reader)throw translationError('translation_provider_error',503);try{while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.length;if(bytes>65536){await reader.cancel();throw translationError('translation_provider_error',503);}chunks.push(Buffer.from(chunk.value));}}finally{reader.releaseLock();}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+export class TranslationProvider{
+ constructor(config,{fetchImpl=fetch}={}){this.config=config;this.fetch=fetchImpl;this.languageCache=null;this.languageAt=0;}
+ async request(path,body,signal){if(!this.config.configured)throw translationError('translation_unavailable',503);const timeout=AbortSignal.timeout(this.config.timeout),combined=signal?AbortSignal.any([signal,timeout]):timeout;try{const response=await this.fetch(new URL(path,this.config.endpoint),{method:body?'POST':'GET',signal:combined,redirect:'error',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify({...body,...(this.config.apiKey?{api_key:this.config.apiKey}:{})})}:{})});if(!response.ok)throw translationError(response.status===429?'translation_provider_limited':'translation_provider_error',503);return await jsonLimited(response);}catch(error){if(error.code?.startsWith('translation_'))throw error;if(signal?.aborted)throw translationError('translation_cancelled',499);throw translationError('translation_provider_error',503);}}
+ async languages(signal){if(this.languageCache&&Date.now()-this.languageAt<3600000)return this.languageCache;const value=await this.request('languages',null,signal);if(!Array.isArray(value)||value.length>150)throw translationError('translation_provider_error',503);const languages=value.filter(item=>typeof item.code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/.test(item.code)&&typeof item.name==='string'&&item.name.length<160).map(item=>({code:item.code,name:item.name}));if(!languages.length)throw translationError('translation_provider_error',503);this.languageCache=languages;this.languageAt=Date.now();return languages;}
+ async detect(text,signal){const value=await this.request('detect',{q:text},signal);if(!Array.isArray(value)||typeof value[0]?.language!=='string')throw translationError('translation_provider_error',503);return value[0].language;}
+ async translate(text,{source='auto',target,signal}={}){if(text.length>this.config.maxText)throw translationError('translation_too_long');const value=await this.request('translate',{q:text,source,target,format:'text'},signal);if(typeof value.translatedText!=='string'||value.translatedText.length>this.config.maxText*8)throw translationError('translation_provider_error',503);return value.translatedText;}
+}
+// Protected fragments never leave this server: code, identifiers, URLs, mentions,
+// hashtags, commands, emoji, newlines and markup delimiters are reassembled verbatim.
+const protectedText=/```[\s\S]*?```|`[^`\r\n]*`|https?:\/\/[^\s<>]+|www\.[^\s<>]+|@[A-Za-z][A-Za-z0-9_]*|#[\p{L}\p{N}_]+|(?<!\S)\/[A-Za-z_][A-Za-z0-9_]*(?:@[A-Za-z][A-Za-z0-9_]*)?[^\r\n]*|\b(?:[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*|[a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z]+\d[A-Za-z0-9]*)\b|\r\n|[\r\n]|\*\*|__|~~|\|\||[\[\]()<>]|[#*0-9]\uFE0F?\u20E3|[\u{1F1E6}-\u{1F1FF}]{2}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
+export function translationParts(text){const parts=[];let offset=0;for(const match of text.matchAll(protectedText)){if(match.index>offset)parts.push({text:text.slice(offset,match.index),protected:false});parts.push({text:match[0],protected:true});offset=match.index+match[0].length;}if(offset<text.length)parts.push({text:text.slice(offset),protected:false});return parts;}
+export async function translatePreserving(text,provider,{target,source='auto',signal}={}){
+ const parts=translationParts(text),segments=parts.filter(p=>!p.protected&&/\p{L}/u.test(p.text));if(segments.length>32)throw translationError('translation_too_complex');
+ const overall=AbortSignal.timeout(25000),combined=signal?AbortSignal.any([signal,overall]):overall;
+ for(const part of segments){const leading=part.text.match(/^\s*/)[0],trailing=part.text.match(/\s*$/)[0],core=part.text.trim();part.text=leading+await provider.translate(core,{target,source,signal:combined})+trailing;}
+ return parts.map(p=>p.text).join('');
+}

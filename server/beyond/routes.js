@@ -1,3 +1,4 @@
+import { registerTranslate } from './translate-routes.js';
 import { registerDev } from './dev-routes.js';
 import { quietNow } from '../family-schedule.js';
 import { registerCloud } from './cloud-routes.js';
@@ -9,7 +10,7 @@ import { createHubStore, HUB_LIMITS } from './layouts.js';
 
 // Call only AFTER authentication, completed-profile and family middleware.
 // No import of api.js/db.js: dependency injection keeps the migration/store testable.
-export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources, cloudSources, devSources }) {
+export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources, cloudSources, devSources, translateSources }) {
   const store = createHubStore(db);
   const data = hubSources ? createHubData({db,...hubSources}) : null;
   const available = () => policy.schemaEnabled && beyondSchemaReady(db);
@@ -27,7 +28,7 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
         hub: { status: 'partial', settingsAvailable: access(req, 'limo_hub_enabled') && available(), interfaceAvailable: !!data, widgets: {...data?.capabilities,cloud:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2)} },
         cloud: { status: 'partial', available:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2) },
         dev: { status:'partial', available:!!dev&&access(req,'limo_dev_enabled')&&beyondSchemaReady(db,3), webhooksAvailable:!!dev?.hooks.available, sdkAvailable:!!dev?.apps.available },
-        translate: { status: 'infrastructure_required', available: false },
+        translate: { status:translate?.configured?'partial':'infrastructure_required', available:!!translate&&access(req,'limo_translate_enabled')&&beyondSchemaReady(db,4), configured:!!translate?.configured, provider:translate?.providerName||null,external:translate?.external??true },
       },
     });
   });
@@ -73,5 +74,7 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
   api.use('/beyond/dev',limiter);
   const enabledFor=uid=>{const owner=db.prepare('SELECT banned FROM users WHERE id=?').get(uid);if(!owner||owner.banned)return false;const p=devSources?.familyPolicy(uid);return !p?.bots&&!p?.paused&&(!p||!quietNow(p))&&beyondAccess('limo_dev_enabled',{userId:uid,betaAccess:!!betaGrant(null,uid),features:platform().features,policy});};
   const dev=devSources?registerDev(api,{db,...devSources,gate,enabledFor}):null;
+
+  const translate=translateSources?registerTranslate(api,{db,...translateSources,gate}):null;
 
 }

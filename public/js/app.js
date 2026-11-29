@@ -626,10 +626,11 @@ function startApp() {
     beyondClient?.dispose();
     const {initBeyond}=await import('./beyond/client.js');
     beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink,
-      addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,
+      addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,onRefresh:()=>{nodeCache.clear();if(S.current)renderMessages();},
       openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
       openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
       onSearch:()=>afterHistory(()=>V.search.focus())});
+    if(S.current&&V.input){beyondClient?.attachComposer(curChat(),V.input);nodeCache.clear();renderMessages();}
   }).catch(()=>{});
   try { connectSocket(); } catch (e) { console.error('Realtime initialization failed:',e.message); toast('Переписка загружена. Не удалось включить обновления в реальном времени.', 'error'); }
   maybeOfferPush();
@@ -1360,6 +1361,7 @@ function renderComposerMode() {
 }
 
 function closeChat({ fromHistory = false } = {}) {
+  beyondClient?.closeChat();
   if (!S.current) return;
   V.messageResizeObserver?.disconnect();
   cancelRecording();
@@ -1479,6 +1481,7 @@ function buildChatView(c) {
   ensureEffect();
   applyChatWall(V.pane, c.id);
   V.view = view;
+  beyondClient?.attachComposer(c,V.input);
   renderHeader();
   renderComposerMode();
   renderPinBar();
@@ -1992,6 +1995,7 @@ function finishRow(c, m, bubble, { mine, group, first, last }) {
   }
   row.append(bubble);
   attachMessageMenu(row, bubble, m);
+  beyondClient?.decorateMessage(c,m,bubble);
   return row;
 }
 

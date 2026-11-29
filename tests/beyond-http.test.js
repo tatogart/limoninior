@@ -79,6 +79,10 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     const profile=await callSDK();assert.equal(profile.status,200);const userData=await profile.json();assert.equal(userData.user.id,tester.body.user.id);assert.equal(userData.user.email,undefined);
     await request('POST','/api/auth/logout',{},device.cookie);assert.equal((await callSDK()).status,401);
 
+    await request('POST','/api/admin/platform',{features:{limo_translate_enabled:true}},admin.cookie);
+    const translatorStatus=await request('GET','/api/beyond/translate/capabilities',undefined,tester.cookie);assert.equal(translatorStatus.status,200);assert.equal(translatorStatus.body.available,false);assert.deepEqual(translatorStatus.body.languages,[]);
+    const noProvider=await request('POST','/api/beyond/translate/text',{text:'Hello',target:'ru'},tester.cookie);assert.equal(noProvider.status,503);assert.equal(noProvider.body.error,'translation_unavailable');
+
     const body = { name: 'Home', version: 0, layout: { widgets: [] } };
     assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { origin: 'https://untrusted.invalid' })).status, 403);
     assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { 'x-limochat-account': String(admin.body.user.id) })).status, 409);

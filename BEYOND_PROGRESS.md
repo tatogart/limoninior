@@ -1,4 +1,4 @@
-# Прогресс Beyond — checkpoint Dev 4A
+# Прогресс Beyond — checkpoint Translate 5A
 
 Ветка: feature/limochat-next-beyond. База: 6f7fe002480de385ef9d99dcb1e0e24bb88bc3e7. Аудит закоммичен отдельно (efe9134). Основной сервер/Claude не изменялись. Рабочее состояние не является готовым бета-релизом.
 
@@ -17,7 +17,7 @@
 | Hub | Реализовано частично: редактор, RU/EN, серверные источники и интеграция навигации реализованы; browser QA и оставшиеся интеграции впереди |
 | Cloud | Реализовано частично: локальное хранилище/ACL/менеджер/корзина/версии, см. LIMO_CLOUD.md |
 | Dev | Реализовано частично: портал/проекты/ключи/webhook/SDK; infra и browser QA см. LIMO_DEV.md |
-| Translate | Требуется инфраструктура; провайдера и интеграции нет |
+| Translate | Требуется инфраструктура: adapter/consent/cache/UI реализованы, настоящий движок не настроен |
 
 ## Точная точка продолжения
 1. Прочитать этот файл, BEYOND_AUDIT.md, архитектуру и git status. Не пересоздавать выполненные миграции/флаги/хранилище.
@@ -44,3 +44,8 @@
 Schema3, портал и существующие боты, restricted Bearer bridge того же Bot API, hashed expiring/revocable/rotatable keys, CAS project lifecycle и TOTP-admin review, webhook crypto/outbox/retry/SSRF/DNS pinning, scoped Mini Apps SDK и примеры. SDK login-session-bound, с явным consent, без передачи основного токена приложению. Флаги, beta grants, ban и parental policy проверяются динамически. Новых npm-зависимостей нет. Остающиеся ограничения перечислены в LIMO_DEV.md и MINI_APPS_SDK.md.
 
 Следующий этап — Translate: реальный provider adapter + consent + cache + UI. Оплаченные сервисы и основной сервер не подключались. Dev: 222/222 тестов, 226 JS/MJS файлов без синтаксических ошибок, сборка b1dbac5df75ffdba успешна. Следующий этап разрешён; browser QA остаётся невыполненным.
+
+## Translate 5A — выполнено
+Schema4, реальный LibreTranslate-compatible adapter, actual languages, consent identity, formatting protection, private versioned cache/access recheck, opt-in auto prefs и manual/draft/visible incoming UI обоих клиентов. Основной текст не изменяется и автоматически не отправляется. Движок не подключался; при его отсутствии доступна честная unavailable page.
+
+Финальный прогон Translate: 227/227 тестов, 232 JS/MJS файла без синтаксических ошибок, сборка be6e0142cc7f4d69 успешна. Следующая работа — общий integration/RC audit, закрытие оставшихся Cloud/Dev/Hub gaps и актуальный отчёт. Не объявлять модуль готовым к production: browser QA, настоящий provider и подробные инфраструктурные ограничения сохраняются.
