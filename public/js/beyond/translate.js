@@ -1,4 +1,4 @@
-import {h,openModal,richText} from '../ui.js';import {api} from '../api.js';import {t} from './i18n.js';import {loadBeyondStyles} from './hub.js';
+import {h,openModal,richText} from '../ui.js';import {api} from '../api.js';import {t} from './i18n.js';import {loadBeyondStyles} from './styles.js';
 const root='/beyond/translate';
 const button=(label,fn,attrs={})=>h('button',{class:'beyond-button',type:'button',onclick:fn,...attrs},t(label));
 export function createTranslationClient({me,onNotice=()=>{},onRefresh=()=>{},configured=false}={}){
@@ -12,7 +12,7 @@ export function createTranslationClient({me,onNotice=()=>{},onRefresh=()=>{},con
  const languageSelect=(c,selected)=>h('select',{'aria-label':t('Целевой язык')},c.languages.map(l=>h('option',{value:l.code,selected:l.code===selected},l.name)));
  async function request(url,body){const controller=new AbortController();requests.add(controller);try{return await api.post(url,body,{signal:controller.signal});}finally{requests.delete(controller);}}
  async function openSettings(chatId=null){
-  loadBeyondStyles();const body=h('div',{class:'beyond-hub'},h('p',{},t('Загрузка…')));const dialog=modal({title:t('Настройки перевода'),body,className:'beyond-screen'});
+  loadBeyondStyles();const body=h('div',{class:'limo-feature-page'},h('p',{},t('Загрузка…')));const dialog=modal({title:t('Настройки перевода'),body,className:'beyond-screen'});
   try{const c=await caps();if(disposed||!body.isConnected)return dialog;if(!c.available){body.replaceChildren(h('p',{},t('Нет подключённого провайдера перевода')));return dialog;}
    let settings=await api.get(root+'/settings'),chat=chatId?await api.get(root+'/chats/'+chatId):null;
    const target=languageSelect(c,chat?.target||settings.target),checks={};const rows=[];
@@ -29,14 +29,14 @@ export function createTranslationClient({me,onNotice=()=>{},onRefresh=()=>{},con
   }catch{body.replaceChildren(h('p',{},t('Провайдер недоступен')));fail();}return dialog;
  }
  async function translateMessage(message){
-  loadBeyondStyles();const body=h('div',{class:'beyond-hub'},h('p',{},t('Загрузка…'))),dialog=modal({title:t('Перевод сообщения'),body,className:'beyond-screen'});
+  loadBeyondStyles();const body=h('div',{class:'limo-feature-page'},h('p',{},t('Загрузка…'))),dialog=modal({title:t('Перевод сообщения'),body,className:'beyond-screen'});
   try{const c=await caps();if(disposed||!body.isConnected)return;if(!c.available){body.replaceChildren(h('p',{},t('Нет подключённого провайдера перевода')));return;}const settings=await api.get(root+'/settings'),target=languageSelect(c,settings.target);let original=message.text,result=null,showOriginal=false;
    const output=h('div',{class:'beyond-translation'},richText(original));const status=h('p',{class:'beyond-notice',role:'status'});
    body.replaceChildren(target,button('Перевести',async e=>{if(!await consent())return;e.currentTarget.disabled=true;status.textContent=t('Загрузка…');try{result=await request(root+'/messages/'+message.id,{target:target.value});if(disposed||!body.isConnected)return;original=result.original||original;showOriginal=false;output.dir=result.dir||'auto';output.replaceChildren(richText(result.text));status.textContent=result.skipped?t('Перевод не требуется'):result.provider;}catch{status.textContent=t('Провайдер недоступен');}finally{e.currentTarget.disabled=false;}}),button('Оригинал',()=>{showOriginal=!showOriginal;output.dir=showOriginal?'auto':result?.dir||'auto';output.replaceChildren(richText(showOriginal||!result?original:result.text));}),button('Копировать перевод',async()=>{if(result)try{await navigator.clipboard.writeText(result.text);}catch{fail();}}),status,output);
   }catch{body.replaceChildren(h('p',{},t('Провайдер недоступен')));fail();}return dialog;
  }
  async function translateDraft(input=composerInput){
-  if(!input||input.disabled)return;loadBeyondStyles();const body=h('div',{class:'beyond-hub'}),dialog=modal({title:t('Перевести черновик'),body,className:'beyond-screen'});
+  if(!input||input.disabled)return;loadBeyondStyles();const body=h('div',{class:'limo-feature-page'}),dialog=modal({title:t('Перевести черновик'),body,className:'beyond-screen'});
   try{const c=await caps();if(!c.available){body.replaceChildren(h('p',{},t('Нет подключённого провайдера перевода')));return;}const settings=await api.get(root+'/settings'),target=languageSelect(c,settings.target),original=h('textarea',{class:'beyond-note',maxLength:4096,'aria-label':t('Оригинал')},input.value),translated=h('textarea',{class:'beyond-note','aria-label':t('Перевод'),oninput:()=>{const apply=body.querySelector('[data-apply-translation]');if(apply)apply.disabled=!translated.value.trim();}}),status=h('p',{class:'beyond-notice',role:'status'});
    body.append(original,target,button('Перевести',async e=>{if(!await consent())return;e.currentTarget.disabled=true;status.textContent=t('Загрузка…');try{const result=await request(root+'/text',{text:original.value,target:target.value});if(!disposed&&body.isConnected){translated.value=result.text;translated.dir=result.dir||'auto';body.querySelector('[data-apply-translation]').disabled=!result.text.trim();status.textContent=result.skipped?t('Перевод не требуется'):result.provider;}}catch{status.textContent=t('Провайдер недоступен');}finally{e.currentTarget.disabled=false;}}),translated,button('Вернуть оригинал',()=>{translated.value=original.value;translated.dispatchEvent(new Event('input'));}),button('Использовать этот текст',()=>{if(translated.value.length>4096){status.textContent=t('Перевод слишком длинный для сообщения. Отредактируйте текст.');return;}if(disposed||!input.isConnected||input.disabled)return;input.value=translated.value;input.dispatchEvent(new Event('input',{bubbles:true}));dialog.close();input.focus();},{disabled:true,dataset:{applyTranslation:'1'}}),status);
   }catch{body.replaceChildren(h('p',{},t('Провайдер недоступен')));fail();}return dialog;
