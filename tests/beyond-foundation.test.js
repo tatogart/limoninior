@@ -46,8 +46,8 @@ test('migration is idempotent and reversible without changing old balances/media
   const db = fixture();
   try {
     assert.equal(beyondSchemaReady(db), false);
-    assert.deepEqual(applyBeyondMigrations(db), { applied: true, version: 2 });
-    assert.deepEqual(applyBeyondMigrations(db), { applied: false, version: 2 });
+    assert.deepEqual(applyBeyondMigrations(db), { applied: true, version: 3 });
+    assert.deepEqual(applyBeyondMigrations(db), { applied: false, version: 3 });
     const store = createHubStore(db);
     store.save(1, 'home', input(store));
     assert.throws(() => rollbackBeyondMigrations(db), /beyond_rollback_has_data/);

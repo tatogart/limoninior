@@ -30,3 +30,6 @@ node scripts/beyond-migrate.mjs up /absolute/path/to/test-copy/limoninior.db
 
 ## Cloud 3A
 Повторный up применяет только недостающую миграцию 2, сохраняя checksum1. BEYOND_CLOUD_QUOTAS='{"free":104857600}' — пример явного лимита только для изолированного теста, не новая стоимость или тариф. Настоящие лимиты задаёт владелец; без них upload/import закрыты. Настроить BEYOND_CLOUD_MAX_VERSIONS/BEYOND_CLOUD_TRASH_DAYS при необходимости. Флаг Cloud выключен по умолчанию. Объекты хранятся в DATA_DIR/cloud; копия media также обязательна для backup из-за импортов. Для отправки hard links cloud и media должны быть на одном filesystem. GC запускать сначала dry-run, scheduler не настраивался.
+
+## Dev 4A
+Up включает миграцию3; отключение флагов сохраняет проекты/ключи/SDK settings. BEYOND_DEV_ENCRYPTION_KEY — независимо сгенерированный base64 32-byte secret, хранить только в серверном окружении, backup отдельно и защищённо; потеря ключа делает pending webhook payload/secrets нечитаемыми. Без него webhook недоступен, остальные Dev функции работают. BEYOND_MINIAPP_ORIGINS — отдельные HTTPS origins, например https://apps.your-domain.example; основной APP_ORIGIN запрещён. Host содержит SDK и приложения из examples. При изменении allowlist обновляется CSP frame-src, нужен перезапуск. Никаких внешних сервисов автоматически не создаётся.

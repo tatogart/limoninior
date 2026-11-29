@@ -1,3 +1,5 @@
+import { registerDevAdmin } from './beyond/dev-admin.js';
+import { platform } from './moderation.js';
 import {serializeCommunity} from './communities.js';
 import {registerBetaAdmin} from './beta.js';
 import {registerTeamAdmin} from './team-recruitment.js';
@@ -92,6 +94,7 @@ admin.post('/lock', (req, res) => {
 });
 
 admin.use(elevated);
+registerDevAdmin(admin,{db,config,platform,audit});
 admin.get('/maintenance/cleanup',(req,res)=>res.json({last:Number(kvGet('housekeeping:last')||0),result:JSON.parse(kvGet('housekeeping:result')||'null')}));
 registerModeratorAdmin(admin,{pushMe});
 registerCollectiblesAdmin(admin,{broadcastProfile,pushMe,notifyReceipt:m=>broadcastNewMessage(m.chat_id,m)});

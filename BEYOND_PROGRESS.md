@@ -1,4 +1,4 @@
-# Прогресс Beyond — checkpoint Cloud 3A
+# Прогресс Beyond — checkpoint Dev 4A
 
 Ветка: feature/limochat-next-beyond. База: 6f7fe002480de385ef9d99dcb1e0e24bb88bc3e7. Аудит закоммичен отдельно (efe9134). Основной сервер/Claude не изменялись. Рабочее состояние не является готовым бета-релизом.
 
@@ -16,7 +16,7 @@
 |---|---|
 | Hub | Реализовано частично: редактор, RU/EN, серверные источники и интеграция навигации реализованы; browser QA и оставшиеся интеграции впереди |
 | Cloud | Реализовано частично: локальное хранилище/ACL/менеджер/корзина/версии, см. LIMO_CLOUD.md |
-| Dev | Не реализовано; существующие боты сохранены |
+| Dev | Реализовано частично: портал/проекты/ключи/webhook/SDK; infra и browser QA см. LIMO_DEV.md |
 | Translate | Требуется инфраструктура; провайдера и интеграции нет |
 
 ## Точная точка продолжения
@@ -39,3 +39,8 @@
 Добавлены схема 2, реальные загрузки, логические ссылки и удержание импортированных вложений, server ACL и grants, quota config, папки/CAS, корзина, версии, bounded GC, UI файлового менеджера и отправка hard-linked файла в существующие чаты. Тесты проверяют квоты/IDOR/revoke/expiry/member revoke/retention/GC/MIME/path traversal. Настоящий HTTP-тест загружает и скачивает файл, выдаёт/отзывает доступ и восстанавливает из корзины. Отключённые infra-функции перечислены в LIMO_CLOUD.md.
 
 Следующий этап: Dev (существующие боты, проекты/keys/модерация, безопасные webhooks/SDK/docs/playground), затем Translate provider architecture/consent/cache/UI. Не выдавать частично готовые модули за полный release candidate. Перед продолжением запустить проверки и посмотреть незакоммиченные изменения.
+
+## Dev 4A — выполнено
+Schema3, портал и существующие боты, restricted Bearer bridge того же Bot API, hashed expiring/revocable/rotatable keys, CAS project lifecycle и TOTP-admin review, webhook crypto/outbox/retry/SSRF/DNS pinning, scoped Mini Apps SDK и примеры. SDK login-session-bound, с явным consent, без передачи основного токена приложению. Флаги, beta grants, ban и parental policy проверяются динамически. Новых npm-зависимостей нет. Остающиеся ограничения перечислены в LIMO_DEV.md и MINI_APPS_SDK.md.
+
+Следующий этап — Translate: реальный provider adapter + consent + cache + UI. Оплаченные сервисы и основной сервер не подключались. Dev: 222/222 тестов, 226 JS/MJS файлов без синтаксических ошибок, сборка b1dbac5df75ffdba успешна. Следующий этап разрешён; browser QA остаётся невыполненным.

@@ -34,6 +34,8 @@ const BOT_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]{2,28}bot$/i;
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 export const isBotUser = (u) => String(u?.google_sub || '').startsWith(BOT_SUB);
 
+let devBridge=null;
+export function setDevBotBridge(bridge){devBridge=bridge;}
 let api = null; // helpers from api.js (set in registerBots)
 
 // ---------- updates queue (long polling) ----------
@@ -79,6 +81,7 @@ export function onNewMessage(chatId, msg) {
     if(handleTeamBot(b.id,chatId,msg))continue;
     if(handleStudio(b.id,chatId,msg,api))continue;
     enqueue(b.id, { message: view });
+    try{devBridge?.message(b.id,chatId,view);}catch{/* New integrations never break the existing bot pipeline. */}
     try { runScript(b.id, chatId, msg); } catch (e) { console.error('bot script', e); }
   }
 }
@@ -226,7 +229,7 @@ setInterval(() => { const t = Date.now(); for (const [k, v] of callbacks) if (t 
 // ---------- the Bot HTTP API ----------
 
 export const botApi = express.Router();
-const botLimiter = rateLimit({ windowMs: 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: (req) => `b${String(req.params.token).split(':')[0]}`,
+const botLimiter = rateLimit({ windowMs: 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: (req) => `b${req.devAuth?.keyId||String(req.params.token).split(':')[0]}`,
   handler: (req, res) => res.status(429).json({ ok: false, error_code: 429, description: 'Too Many Requests' }) });
 
 const fail = (res, code, description) => res.status(code).json({ ok: false, error_code: code, description });
@@ -244,8 +247,11 @@ function botFromToken(token) {
 botApi.use(express.json({ limit: '64kb' }));
 const ipLimiter = rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false,
   handler: (req, res) => res.status(429).json({ ok: false, error_code: 429, description: 'Too Many Requests' }) });
-botApi.all('/bot:token/:method', ipLimiter, botLimiter, async (req, res) => {
-  const bot = botFromToken(req.params.token);
+botApi.all(['/bot:token/:method','/bot/:method'],ipLimiter,(req,res,next)=>{
+ if(!req.params.token){req.devAuth=devBridge?.authenticate(String(req.headers.authorization||'').replace(/^Bearer /,''),req.params.method);if(!req.devAuth)return fail(res,401,'Unauthorized');const start=performance.now();res.once('finish',()=>{try{devBridge?.metric(req.devAuth.projectId,{status:res.statusCode,ms:performance.now()-start});}catch{}});}
+ next();
+}, botLimiter, async (req, res) => {
+  const bot = req.devAuth?.bot || botFromToken(req.params.token);
   if (!bot) return fail(res, 401, 'Unauthorized');
   const p = { ...req.query, ...(req.body && typeof req.body === 'object' ? req.body : {}) };
   const chatOf = (id) => {

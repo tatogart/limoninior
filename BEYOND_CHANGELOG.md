@@ -16,3 +16,6 @@
 
 ## Cloud 3A
 Локальный Cloud с ACL/грантами/квотами, менеджер файлов, версии/корзина, импорт вложений без физического копирования, hard-linked отправка в существующие чаты. Новая миграция2 и bounded GC worker. Отключены public links/resumable/AV до реальной реализации. Подробности ограничений в LIMO_CLOUD.md.
+
+## Dev 4A
+Портал проектов и прежних ботов; scoped hashed keys и Bearer Bot API без изменений старых токенов; lifecycle/moderation, metrics/version metadata, webhook message/test с безопасной очередью/подписью/SSRF guard. Mini Apps SDK: отдельный origin, consent, scoped session tied to login, user/theme/settings/notifications и реальные примеры. Часть расширенных portal/SDK возможностей ещё не реализована; см. LIMO_DEV.md.

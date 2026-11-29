@@ -1,0 +1,5 @@
+import {LimoSDK} from './limo-sdk.js';let tasks=[],version=0;const list=document.querySelector('ul'),notice=document.querySelector('[role=status]');
+function draw(){list.replaceChildren(...tasks.map((task,index)=>{const row=document.createElement('li'),button=document.createElement('button');button.textContent=task;button.onclick=async()=>{tasks.splice(index,1);await save();draw();};row.append(button);return row;}));}
+async function save(){try{const result=await LimoSDK.setSetting('tasks',tasks,version);version=result.version;notice.textContent='Saved';}catch(error){notice.textContent=error.message;}}
+try{await LimoSDK.ready();const result=await LimoSDK.getSetting('tasks');tasks=Array.isArray(result.value)?result.value:[];version=result.version;draw();}catch(error){notice.textContent=error.message;}
+document.querySelector('form').onsubmit=async event=>{event.preventDefault();const input=document.querySelector('input');if(!input.value.trim())return;tasks.push(input.value.trim());input.value='';await save();draw();};

@@ -10,7 +10,7 @@ function cached(uid){try{return JSON.parse(localStorage.getItem(storageKey(uid))
 function cache(uid,value){try{localStorage.setItem(storageKey(uid),JSON.stringify(value));}catch{/* in-memory editing remains available */}}
 export function loadBeyondStyles(){if(!document.querySelector('#beyond-style'))document.head.append(h('link',{id:'beyond-style',rel:'stylesheet',href:'/css/beyond.css'}));}
 
-export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capabilities={},onOpenCloud}){
+export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capabilities={},onOpenCloud,onOpenDev}){
  loadBeyondStyles();
  const controls=h('div',{class:'beyond-toolbar'}),grid=h('div',{class:'beyond-grid'}),notice=h('div',{class:'beyond-notice',role:'status','aria-live':'polite'});
  const root=h('div',{class:'beyond-hub'},h('p',{class:'beyond-greeting'},t('Добро пожаловать, {name}',{name:me.name})),controls,notice,grid);
@@ -63,6 +63,7 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    const start=h('select',{'aria-label':t('Стартовый экран'),onchange:e=>preferences({startScreen:e.target.value})},[['chats','Чаты'],['hub','Главная'],['last_chat','Последний чат']].map(([id,label])=>h('option',{value:id,selected:prefs?.startScreen===id},t(label))));
    controls.replaceChildren(selector,button(edit?'Готово':'Настроить Hub',()=>{edit=!edit;draw();}),button('Найти чат',()=>{modal.close();onSearch?.();}),h('label',{},t('Стартовый экран'),start),button(getLanguage()==='ru'?'English':'Русский',()=>{setLanguage(getLanguage()==='ru'?'en':'ru');draw();},{'aria-label':t('Сменить язык')}));
    if(onOpenCloud)controls.append(button('Облако',()=>{modal.close();onOpenCloud();}));
+   if(onOpenDev)controls.append(button('Разработчикам',()=>{modal.close();onOpenDev();}));
    if(!edit)return;
    const rename=h('input',{class:'input',value:current.name,maxLength:80,'aria-label':t('Название раскладки'),onchange:e=>{if(e.target.value.trim()){current.name=e.target.value.trim();update(current.layout);}}});controls.append(rename);
    const title=h('input',{class:'input',placeholder:t('Название раскладки'),maxLength:80});

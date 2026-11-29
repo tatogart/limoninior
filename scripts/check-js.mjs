@@ -9,7 +9,7 @@ function files(directory) {
   });
 }
 let count = 0, failed = 0;
-for (const directory of ['server', 'public/js', 'beta', 'scripts', 'tests']) {
+for (const directory of ['server', 'public/js', 'beta', 'scripts', 'tests', 'examples', 'public/sdk']) {
   for (const filename of files(path.join(root, directory))) {
     const result = spawnSync(process.execPath, ['--check', filename], { encoding: 'utf8' });
     count++;

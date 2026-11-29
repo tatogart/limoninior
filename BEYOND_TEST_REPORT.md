@@ -29,3 +29,6 @@ Node 24.22.3, один локальный прогон; время не бенч
 
 ## Cloud 3A
 Полный набор: 217/217 тестов, 5.198 с wall. 209 JS/MJS файлов, 0 ошибок, 19.59 с. Сборка 2f5cc788d3ea596c успешна. Реальный HTTP upload/download/grant/revoke/trash/restore подтверждён. Отдельно проверены quota transaction rollback, folder cycles, ACL/expiry, потеря членства, версии/логические копии, удержание media, MIME sniffing/path traversal и идемпотентный bounded GC. Browser UI и офлайн-очередь Cloud не проверены/не реализованы соответственно.
+
+## Dev 4A
+222/222 тестов проходят (node test duration4434ms), 226 JS/MJS файлов проверены, сборка b1dbac5df75ffdba успешна. Проверены project ownership, immutable legacy bot tokens, scopes/revoke/expiry/flag disable, moderation/self-approval guard, encrypted outbox/retry/stable event IDs/membership revocation, SSRF/private IPv4/DNS pinning helpers, SDK user/app isolation/settings CAS/consent/expiry и родительская session binding. Реальный HTTP тест выполняет Bearer getMe, отклоняет sendMessage без scope, отзывает ключ и подтверждает сохранение старого Bot API; SDK raw request даёт только разрешённые user fields и перестаёт работать после logout связанного device. Публичный HTTPS webhook и iframe browser E2E не проверены; demo examples только syntax-checked.

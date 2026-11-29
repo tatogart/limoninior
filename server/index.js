@@ -1,3 +1,4 @@
+import {miniAppApi} from './beyond/dev-sdk.js';
 import {betaRouter,betaGrant,requireBeta,setBetaNotifier,preferredClient,rememberClient} from './beta.js';
 import {startHousekeeping} from './housekeeping.js';
 import http from 'node:http';
@@ -31,7 +32,7 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
-      frameSrc: ['https://accounts.google.com/gsi/'],
+      frameSrc: ["'self'",'https://accounts.google.com/gsi/',...config.miniapps.origins],
       connectSrc: ["'self'", wsOrigin, 'https://accounts.google.com/gsi/'],
       imgSrc: ["'self'", 'data:', 'blob:'],
       mediaSrc: ["'self'", 'blob:', 'data:'],
@@ -72,6 +73,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
 // Bot HTTP API (token auth, no cookies): /bot<token>/<method>
 app.use(botApi);
+app.use('/miniapps',miniAppApi);
 app.get('/media/:name', requireAuth, serveMedia);
 
 app.get('/vendor/socket.io.esm.min.js', (req, res) => {

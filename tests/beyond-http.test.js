@@ -16,7 +16,7 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
   const child = spawn(process.execPath, ['server/index.js'], {
     env: { ...process.env, DATA_DIR: directory, PORT: String(port), HOST: '127.0.0.1', APP_ORIGIN: origin, NODE_ENV: 'development',
       ADMIN_USERNAMES: 'beyondadmin', ADMIN_EMAILS: 'admin@example.test', ADMIN_IPS: '', ADMIN_TOTP_SECRET: 'JBSWY3DPEHPK3PXP',
-      BEYOND_CLOUD_QUOTAS:'{"free":1048576}', BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
+      BEYOND_MINIAPP_ORIGINS:'https://apps.example.org',BEYOND_CLOUD_QUOTAS:'{"free":1048576}', BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '', db;
@@ -59,6 +59,25 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/trash',{},tester.cookie);
     assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,tester.cookie)).status,404);
     await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/restore',{},tester.cookie);
+
+    await request('POST','/api/admin/platform',{features:{limo_dev_enabled:true}},admin.cookie);
+    const botCreated=await request('POST','/api/bots',{name:'Dev HTTP bot',username:'beyondhttpbot'},tester.cookie);assert.equal(botCreated.status,200);
+    const project=await request('POST','/api/beyond/dev/projects',{kind:'bot',botId:botCreated.body.bot.user.id,name:'HTTP Dev',scopes:['bot:read']},tester.cookie);assert.equal(project.status,200);
+    const testing=await request('PUT','/api/beyond/dev/projects/'+project.body.id,{...project.body,status:'testing'},tester.cookie);assert.equal(testing.status,200);
+    const key=await request('POST','/api/beyond/dev/projects/'+project.body.id+'/keys',{scopes:['bot:read'],expiresAt:Date.now()+3600000},tester.cookie);assert.equal(key.status,200);
+    const callBot=method=>fetch(origin+'/bot/'+method,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key.body.key},body:'{}'});
+    assert.equal((await callBot('getMe')).status,200);assert.equal((await callBot('sendMessage')).status,401);
+    await request('DELETE','/api/beyond/dev/projects/'+project.body.id+'/keys/'+key.body.id,undefined,tester.cookie);
+    assert.equal((await callBot('getMe')).status,401);
+    const legacy=await fetch(origin+'/bot'+botCreated.body.token+'/getMe');assert.equal(legacy.status,200);
+
+    const appCreated=await request('POST','/api/beyond/dev/projects',{kind:'miniapp',name:'HTTP Mini App',url:'https://apps.example.org/notes.html',origins:['https://apps.example.org'],scopes:['user:read','settings:write']},tester.cookie);assert.equal(appCreated.status,200);
+    await request('PUT','/api/beyond/dev/projects/'+appCreated.body.id,{...appCreated.body,status:'testing'},tester.cookie);
+    const device=await request('POST','/api/auth/login',{username:'beyondtester',password:'Test-beyond-password-456'});assert.equal(device.status,200);
+    const launched=await request('POST','/api/beyond/dev/apps/'+appCreated.body.id+'/launch',{confirm:true,scopes:['user:read']},device.cookie);assert.equal(launched.status,200);
+    const callSDK=()=>fetch(origin+'/miniapps/sdk/user',{method:'POST',headers:{Authorization:'Bearer '+launched.body.token,'Content-Type':'application/json'},body:'{}'});
+    const profile=await callSDK();assert.equal(profile.status,200);const userData=await profile.json();assert.equal(userData.user.id,tester.body.user.id);assert.equal(userData.user.email,undefined);
+    await request('POST','/api/auth/logout',{},device.cookie);assert.equal((await callSDK()).status,401);
 
     const body = { name: 'Home', version: 0, layout: { widgets: [] } };
     assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { origin: 'https://untrusted.invalid' })).status, 403);

@@ -36,7 +36,7 @@ import { getPrefs, cleanPrefs, PROFILE_COLORS } from './prefs.js';
 import { isOnline, emitToUser, emitToUsers, emitToChat, memberIds, disconnectUser, disconnectSession, setCallHooks } from './realtime.js';
 import { setGroupCallHooks, activeRoomForChat, kickFromChatCall } from './groupcalls.js';
 import { registerStickers, customSticker, stickerExtra } from './stickers.js';
-import { registerBots, onNewMessage, isBotUser } from './bots.js';
+import { registerBots, setDevBotBridge, onNewMessage, isBotUser } from './bots.js';
 import { registerCommunities, communityRole } from './communities.js';
 import { registerFeatures } from './features.js';
 import { registerWorkspace } from './workspace.js';
@@ -734,7 +734,7 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
-registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan},cloudSources:{config,uploadFile,fileLimitMB,activePlan,familyPolicy,blockedBetween,safeFileName,shareSources:{postError,insertMessage,broadcastNewMessage,fileExt,isDangerousFile}}});
+registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan},cloudSources:{config,uploadFile,fileLimitMB,activePlan,familyPolicy,blockedBetween,safeFileName,shareSources:{postError,insertMessage,broadcastNewMessage,fileExt,isDangerousFile}},devSources:{config,setDevBotBridge,familyPolicy,blockedBetween,themeFor:uid=>({theme:getPrefs(q('SELECT * FROM users WHERE id=?').get(uid)).theme||'dark'})}});
 api.post('/chats/:id/polls',featureGate('extras'));
 registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});

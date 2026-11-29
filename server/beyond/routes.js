@@ -1,3 +1,5 @@
+import { registerDev } from './dev-routes.js';
+import { quietNow } from '../family-schedule.js';
 import { registerCloud } from './cloud-routes.js';
 import { createHubData } from './hub-data.js';
 import rateLimit from 'express-rate-limit';
@@ -7,7 +9,7 @@ import { createHubStore, HUB_LIMITS } from './layouts.js';
 
 // Call only AFTER authentication, completed-profile and family middleware.
 // No import of api.js/db.js: dependency injection keeps the migration/store testable.
-export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources, cloudSources }) {
+export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources, cloudSources, devSources }) {
   const store = createHubStore(db);
   const data = hubSources ? createHubData({db,...hubSources}) : null;
   const available = () => policy.schemaEnabled && beyondSchemaReady(db);
@@ -24,7 +26,7 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
       modules: {
         hub: { status: 'partial', settingsAvailable: access(req, 'limo_hub_enabled') && available(), interfaceAvailable: !!data, widgets: {...data?.capabilities,cloud:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2)} },
         cloud: { status: 'partial', available:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2) },
-        dev: { status: 'not_implemented', available: false },
+        dev: { status:'partial', available:!!dev&&access(req,'limo_dev_enabled')&&beyondSchemaReady(db,3), webhooksAvailable:!!dev?.hooks.available, sdkAvailable:!!dev?.apps.available },
         translate: { status: 'infrastructure_required', available: false },
       },
     });
@@ -67,5 +69,9 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
   const gate=key=>(req,res,next)=>{res.set('Cache-Control','no-store');if(!access(req,key))return res.status(403).json({error:'feature_off'});if(!available())return res.status(503).json({error:'beyond_schema_required'});next();};
   api.use('/beyond/cloud',limiter);
   const cloudStore=cloudSources?registerCloud(api,{db,...cloudSources,gate,emitToUser}):null;
+
+  api.use('/beyond/dev',limiter);
+  const enabledFor=uid=>{const owner=db.prepare('SELECT banned FROM users WHERE id=?').get(uid);if(!owner||owner.banned)return false;const p=devSources?.familyPolicy(uid);return !p?.bots&&!p?.paused&&(!p||!quietNow(p))&&beyondAccess('limo_dev_enabled',{userId:uid,betaAccess:!!betaGrant(null,uid),features:platform().features,policy});};
+  const dev=devSources?registerDev(api,{db,...devSources,gate,enabledFor}):null;
 
 }

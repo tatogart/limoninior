@@ -1,3 +1,4 @@
+import { readMiniAppConfig } from './beyond/dev-sdk.js';
 import { readCloudConfig } from './beyond/cloud-storage.js';
 import { readBeyondPolicy } from './beyond/policy.js';
 import fs from 'node:fs';
@@ -24,6 +25,7 @@ export const config = {
   root,
   beyond: readBeyondPolicy(env),
   cloud: readCloudConfig(env),
+  miniapps:readMiniAppConfig(env),
   isProd,
   port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',
