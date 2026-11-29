@@ -1,3 +1,4 @@
+import {community2Modal} from './upgrade-ui.js';
 // Communities (like Discord servers): one entry in the chat list that opens a list of its channels —
 // text chats (#), announcement channels (📢) and voice rooms (🔊). Channels are ordinary chats.
 import { api, errorText } from './api.js';
@@ -107,13 +108,15 @@ export function communityAvatar(cm, size) {
 export function communityView() {
   const cm = communities.get(openId);
   if (!cm) return h('div');
+  const assigned=new Set((cm.sections||[]).flatMap(s=>s.chatIds));
   const groups = [
+    ...(cm.sections||[]).map(s=>['section:'+s.id,s.name]),
     ['news', 'Объявления'],
     ['text', 'Текстовые чаты'],
     ['voice', 'Голосовые комнаты'],
   ];
-  const byKind = (k) => cm.channels.filter((ch) => (ch.kind || 'text') === k);
-  return h('div', { class: 'cm-view' },
+  const byKind = (k) => k.startsWith('section:')?cm.channels.filter(ch=>cm.sections.find(s=>'section:'+s.id===k)?.chatIds.includes(ch.id)):cm.channels.filter((ch)=>(ch.kind||'text')===k&&!assigned.has(ch.id));
+  return h('div', { class: 'cm-view',style:{'--community-accent':cm.color||'var(--accent)'} },
     h('div', { class: 'cm-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Назад к чатам', onclick: () => closeCommunity() }, icon('back')),
       h('button', { class: 'cm-head-info', onclick: () => communityInfoModal(cm) },
@@ -121,13 +124,14 @@ export function communityView() {
         h('div', { class: 'grow' }, h('div', { class: 'cm-title ellipsis' }, cm.title), h('div', { class: 'cm-sub' }, membersText(cm.membersCount)))),
       h('button', { class: 'icon-btn', 'aria-label': 'Пригласить', title: 'Пригласить', onclick: () => inviteModal(cm) }, icon('plus')),
       h('button', { class: 'icon-btn', 'aria-label': 'Меню сообщества', onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); communityMenu(cm, r.right - 230, r.bottom + 4); } }, icon('more'))),
+    cm.banner?h('p',{class:'community-banner'},cm.banner):null,
     h('div', { class: 'cm-channels' },
       ...groups.flatMap(([k, label]) => {
         const list = byKind(k);
         if (!list.length && !isStaff(cm)) return [];
         return [
           h('div', { class: 'cm-group' }, h('span', {}, label),
-            isStaff(cm) ? h('button', { class: 'cm-group-add', 'aria-label': `Создать: ${label}`, title: 'Создать', onclick: () => newChannelModal(cm, k) }, icon('plus')) : null),
+            isStaff(cm)&&!k.startsWith('section:') ? h('button', { class: 'cm-group-add', 'aria-label': `Создать: ${label}`, title: 'Создать', onclick: () => newChannelModal(cm, k) }, icon('plus')) : null),
           ...list.map((ch) => channelRow(cm, ch)),
         ];
       })));
@@ -171,6 +175,7 @@ function communityMenu(cm, x, y) {
   const chats = channelsOf(cm);
   const allMuted = chats.length && chats.every((c) => c.muted);
   contextMenu(x, y, [
+    {icon:'calendar',label:'Сообщество 2.0 · события и роли',onClick:()=>community2Modal(cm,async()=>{const r=await api.get('/communities/'+cm.id);upsertCommunity(r.community);d.renderChatList();})},
     { icon: 'info', label: 'О сообществе', onClick: () => communityInfoModal(cm) },
     { icon: 'plus', label: 'Пригласить друзей', onClick: () => inviteModal(cm) },
     { icon: 'group', label: 'Участники', onClick: () => membersModal(cm) },
@@ -370,6 +375,7 @@ export function membersModal(cm) {
         return h('div', { class: 'fwd-item static' },
           h('button', { class: 'sub-who', onclick: () => d.openUserProfile(u.id) }, d.userAvatar(u, 42, true),
             h('div', { class: 'grow' }, h('div', { class: 'row-main' }, nameWithBadge(u.name, u)), h('div', { class: 'row-sub' }, `@${u.username}`))),
+          ...(u.labels||[]).map(label=>h('span',{class:'community-role-label',style:{color:label.color}},label.name)),
           roleLabel[u.role] ? h('span', { class: `pill ${u.role === 'owner' ? 'gold' : ''}` }, roleLabel[u.role]) : null,
           canManage ? h('button', { class: 'icon-btn', 'aria-label': 'Действия', onclick: (e) => {
             const rc = e.currentTarget.getBoundingClientRect();

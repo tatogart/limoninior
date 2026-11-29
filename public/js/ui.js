@@ -31,6 +31,8 @@ function append(el, children) {
 // ---------- icons (static, trusted markup) ----------
 
 const ICONS = {
+  star:'<path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2L3 9.6l6.3-.9Z"/>',
+  cloud:'<path d="M7 18h11a4 4 0 0 0 .4-8 6.5 6.5 0 0 0-12.4-1A4.5 4.5 0 0 0 7 18Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/>',
   partner: '<path d="m8.5 14.5 7-7M9 6l1-1a4.2 4.2 0 0 1 6 6l-1 1M15 18l-1 1a4.2 4.2 0 0 1-6-6l1-1"/>',
@@ -484,7 +486,10 @@ let activeMenu = null;
 let menuRelease = null;
 export function closeMenu(fromBack = false) {
   if (!activeMenu) return;
-  activeMenu.remove();
+  const closing=activeMenu;
+  if(closing.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&document.documentElement.dataset.motion!=='reduced'){
+    closing.style.pointerEvents='none';closing.inert=true;closing.setAttribute('aria-hidden','true');closing.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.97) translateY(4px)'}],{duration:120,easing:'ease-out'}).finished.catch(()=>{}).finally(()=>closing.remove());
+  }else closing.remove();
   activeMenu = null;
   const r = menuRelease;
   menuRelease = null;
@@ -510,7 +515,8 @@ export function contextMenu(x, y, items, { above = false } = {}) {
   const viewportWidth = visible ? vv.width : window.innerWidth;
   menu.style.maxHeight = `${Math.max(44, viewportHeight - 16)}px`;
   menu.style.maxWidth = `${Math.max(44, viewportWidth - 16)}px`;
-  const r = menu.getBoundingClientRect();
+  const oldTransform=menu.style.transform;menu.style.transform='none';
+  const r = menu.getBoundingClientRect();menu.style.transform=oldTransform;
   const left = Math.max(viewportLeft + 8, Math.min(x, viewportLeft + viewportWidth - r.width - 8));
   const desiredTop = above || y + r.height > viewportTop + viewportHeight - 8 ? y - r.height : y;
   const top = Math.max(viewportTop + 8, Math.min(desiredTop, viewportTop + viewportHeight - r.height - 8));

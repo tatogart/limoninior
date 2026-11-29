@@ -1,3 +1,4 @@
+import {registerBigUpdate,pollView,communityLabels} from './big-update.js';
 import {betaGrant} from './beta.js';
 import {registerTeamApi} from './team-recruitment.js';
 import {registerMultiAccounts} from './multi-accounts.js';
@@ -153,6 +154,7 @@ function serializeMessage(m, viewerId = null) {
     width: m.width,
     height: m.height,
     replyTo: reply,
+    ...(m.kind==='poll'?{poll:pollView(m.id,viewerId)}:{}),
     createdAt: m.created_at,
     editedAt: m.edited_at,
     extra: m.extra ? JSON.parse(m.extra) : null,
@@ -723,6 +725,7 @@ api.post('/me/referral', requireAuth, requireProfile, (req, res) => {
 // Everything below needs a completed profile (username chosen).
 api.use(requireAuth, requireProfile);
 
+
 api.get('/news/channel',(req,res)=>{
   const channel=officialNewsChannel(req.user);
   announceReleasedUpdates();
@@ -730,6 +733,8 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
+api.post('/chats/:id/polls',featureGate('extras'));
+registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});
 registerCollectibles(api,{pushMe,broadcastProfile,notifyReceipt:m=>broadcastNewMessage(m.chat_id,m)});
 registerStudio(api,{publicUser});
@@ -814,7 +819,7 @@ api.get('/chats/:id', (req, res) => {
   if (!c) return bad(res, 'not_found', 404);
   const members = c.type === 'group'
     ? q(`SELECT u.*, cm.role FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?
-         ORDER BY cm.role = 'owner' DESC, u.name`).all(c.id).map((u) => ({ ...publicUser(u), role: u.role }))
+         ORDER BY cm.role = 'owner' DESC, u.name`).all(c.id).map((u) => ({ ...publicUser(u), role: u.role,...(c.communityId?{communityRoles:{[c.communityId]:communityLabels(c.communityId,u.id)}}:{}) }))
     : undefined;
   res.json({ chat: c, members });
 });

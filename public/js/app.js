@@ -1,3 +1,5 @@
+import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
+import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
 import {profileGiftsGrid} from './profile-gifts.js';
 import {interfaceMode,applyInterfaceMode} from './interface-mode.js';
 import {navigation,settingsHome,contactsScreen,profileTabs} from './interface.js';
@@ -87,7 +89,7 @@ function loadSettings() {
   try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { /* ignore */ }
   return {
     theme: 'system', accent: 'blue', enterToSend: !isTouch(), notify: false,
-    interfaceMode:'modern', style: 'glass', wallpaper: 'auto', textSize: 15.5, reduceMotion: false,
+    interfaceMode:'modern',density:'comfortable', style: 'glass', wallpaper: 'auto', textSize: 15.5, reduceMotion: false,
     ringtone: 'lemon', messageSound: 'pop', volume: 0.8, vibrate: true, inAppSounds: true, ...s,interfaceMode:interfaceMode(s),
   };
 }
@@ -109,6 +111,7 @@ function applyTheme() {
   applyCustomLook();
   document.documentElement.dataset.liteGlass=String(!!S.settings.liteGlass);
   document.documentElement.dataset.readingFont=S.settings.readingFont||'system';
+  document.documentElement.dataset.density=['compact','comfortable','spacious'].includes(S.settings.density)?S.settings.density:'comfortable';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = t === 'dark' ? '#17212b' : '#ffffff'; });
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -196,6 +199,7 @@ function replyPreview(r) {
 function messagePreview(m) {
   if (!m) return '';
   if (m.kind === 'surprise') return m.extra?.mode === 'catch' ? '🍋 Поймай лимон — интерактивное послание' : '🍋 Лимонный сюрприз — сотри обложку';
+  if (m.kind === 'poll') return '📊 '+m.text;
   if (m.kind === 'image') return m.text ? `🖼 ${m.text}` : '🖼 Фото';
   if (m.kind === 'sticker') return `${stickerInfo(m.text)?.emoji || m.extra?.emoji || '🍋'} Стикер`;
   if (m.kind === 'gift') return `🎁 Подарок: ${giftById(m.extra?.giftId)?.name || ''}`;
@@ -565,21 +569,21 @@ function canChangeAccount(){
   return true;
 }
 function reloadAccount(){
-  saveDraft();stopTrack();S.socket?.disconnect();markAccountChange();location.replace('/');
+  saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();markAccountChange();location.replace('/');
 }
 function openAccounts(){
   return accountsModal({canChange:canChangeAccount,onSwitch:reloadAccount,onAdd:()=>{
-    saveDraft();stopTrack();S.socket?.disconnect();location.assign('/?addAccount=1');
+    saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();location.assign('/?addAccount=1');
   }});
 }
 window.addEventListener('storage',e=>{
   if(e.key!==ACCOUNT_CHANGE_KEY)return;
   // Recheck before reloading: booting another tab with the same account is harmless.
-  api.get('/me').then(({user})=>{if(S.me&&user.id!==S.me.id){saveDraft();stopTrack();S.socket?.disconnect();location.replace('/');}})
-    .catch(e=>{if(e.status===401||e.code==='account_changed'){saveDraft();stopTrack();S.socket?.disconnect();location.replace('/');}});
+  api.get('/me').then(({user})=>{if(S.me&&user.id!==S.me.id){saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();location.replace('/');}})
+    .catch(e=>{if(e.status===401||e.code==='account_changed'){saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();location.replace('/');}});
 });
-window.addEventListener('limochat:account-changed',()=>{saveDraft();stopTrack();S.socket?.disconnect();location.replace('/');});
-window.addEventListener('limochat:session-expired',()=>{saveDraft();stopTrack();S.socket?.disconnect();setAccountId(null);location.replace('/?login=expired');});
+window.addEventListener('limochat:account-changed',()=>{saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();location.replace('/');});
+window.addEventListener('limochat:session-expired',()=>{saveDraft();stopCloudDrafts();stopTrack();S.socket?.disconnect();setAccountId(null);location.replace('/?login=expired');});
 
 // ============================================================ main layout
 
@@ -646,6 +650,7 @@ function buildLayout() {
   V.layout = h('div', { class: 'layout' }, V.sidebar, V.pane);
   V.navigation=navigation({onSelect:navigateRoot,avatar:()=>userAvatar(S.me,26)});
   app.replaceChildren(V.layout,V.navigation.el);
+  initCloudDrafts({S,V,renderChatList,autosize,updateSendBtn});
   initRootNavigation();
   ensureEffect();
   renderBanner();
@@ -793,13 +798,17 @@ async function handleDeepLink() {
 // ============================================================ socket
 
 function connectSocket() {
+  pollCard.me=()=>S.me.id;pollCard.canManage=id=>['owner','admin'].includes(S.chats.get(id)?.role);
   const s = io({ transports: ['websocket', 'polling'], withCredentials: true, auth:{accountId:S.me.id} });
   S.socket = s;
+  s.on('draft:changed',receiveCloudDraft);s.on('poll:changed',refreshPoll);
+  s.on('community:upgrade',async({communityId})=>{try{const r=await api.get('/communities/'+communityId);upsertCommunity(r.community);renderChatList();if(curChat()?.communityId===communityId)loadGroupMembers(S.current);}catch{}});
   s.on('workspace:changed', workspaceChanged);
   s.on('family:changed',()=>{saveDraft();stopTrack();location.reload();});
   let wasConnected = false;
   s.on('connect', () => {
     S.connected = true;
+    resumeCloudDrafts();
     V.conn.classList.add('hidden');
     checkVersion();
     if (wasConnected) resync();
@@ -1368,7 +1377,7 @@ async function loadGroupMembers(id) {
   try {
     const { members } = await api.get(`/chats/${id}`);
     members?.forEach(mergeUser);
-    if (S.current === id) renderMessages();
+    if (S.current === id) {nodeCache.clear();renderMessages();}
   } catch { /* ignore */ }
 }
 
@@ -1753,7 +1762,7 @@ function messageEl(c, m, first, last, read) {
   const special = m.kind === 'sticker' ? 'sticker' : m.kind === 'gift' ? 'gift-bubble' : '';
   const bubble = h('div', { class: `bubble ${bigEmoji ? 'big-emoji' : ''} ${imageOnly ? 'image-only' : ''} ${m.kind === 'image' ? 'has-image' : ''} ${special}` });
   if (group && !mine && first && !bigEmoji && m.kind !== 'sticker') {
-    bubble.append(h('div', { class: 'sender-name' }, h('span', nameStyleProps(S.users.get(m.senderId), nameColor(m.senderId)), userName(m.senderId)), trustBadge(S.users.get(m.senderId)), profileBadge(S.users.get(m.senderId)), S.users.get(m.senderId)?.px?.emoji ? h('span', { class: 'emoji-status' }, S.users.get(m.senderId).px.emoji) : null, roleTag(S.users.get(m.senderId)?.role, 'small'), supporterBadge(S.users.get(m.senderId)), supporterTag(S.users.get(m.senderId), 'small')));
+    bubble.append(h('div', { class: 'sender-name' }, h('span', nameStyleProps(S.users.get(m.senderId), nameColor(m.senderId)), userName(m.senderId)), ...(c.communityId?(S.users.get(m.senderId)?.communityRoles?.[c.communityId]||[]):[]).map(label=>h('span',{class:'community-role-label',style:{color:label.color}},label.name)), trustBadge(S.users.get(m.senderId)), profileBadge(S.users.get(m.senderId)), S.users.get(m.senderId)?.px?.emoji ? h('span', { class: 'emoji-status' }, S.users.get(m.senderId).px.emoji) : null, roleTag(S.users.get(m.senderId)?.role, 'small'), supporterBadge(S.users.get(m.senderId)), supporterTag(S.users.get(m.senderId), 'small')));
     ensureUser(m.senderId);
   }
   if (m.extra?.fwd) {
@@ -1771,6 +1780,7 @@ function messageEl(c, m, first, last, read) {
       h('b', {}, r.deleted ? 'Удалённое сообщение' : userName(r.senderId)),
       h('span', {}, r.deleted ? '' : replyPreview(r))));
   }
+  if(m.kind==='poll'){bubble.classList.add('poll-bubble');bubble.append(pollCard(m),meta);return finishRow(c,m,bubble,{mine,group,first,last});}
   if (m.kind === 'sticker') {
     bubble.append(String(m.text).startsWith('u:') ? customStickerNode(m, 'msg-sticker') : stickerNode(m.text, 'msg-sticker'), meta);
     return finishRow(c, m, bubble, { mine, group, first, last });
@@ -2047,6 +2057,7 @@ function attachMenu(anchor) {
   const r = anchor.getBoundingClientRect();
   const sent = (m) => { addMessage(m); renderMessages({ stick: true }); };
   const items = [
+    {icon:'chart',label:'Опрос или викторина',onClick:()=>createPollModal(c,sent)},
     { icon:'gift',label:'Совместная открытка',onClick:async()=>{try{const r=await api.post('/postcards',{chatId:c.id,title:'Наша открытка'});const m=await api.post('/chats/'+c.id+'/messages',{text:'Наша совместная открытка: '+location.origin+'/postcard/'+r.id});addMessage(m.message);if(S.current===c.id)renderMessages({stick:true});postcardModal(r.id);}catch(e){toast(errorText(e),'error');}}},
     { icon: 'attach', label: 'Фото или файл', onClick: () => V.file.click() },
     { icon:'pin',label:'Местоположение',onClick:()=>locationModal(c)},
@@ -2105,9 +2116,10 @@ function markRead() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveDraft();
-  else { if(S.me)api.get('/me').catch(()=>{});markRead(); checkVersion(); }
+  else { if(S.me){api.get('/me').catch(()=>{});resumeCloudDrafts();}markRead(); checkVersion(); }
 });
-window.addEventListener('pagehide', saveDraft);
+window.addEventListener('pagehide',()=>{saveDraft();flushCloudDrafts();});
+window.addEventListener('online',()=>{if(S.me)resumeCloudDrafts();});
 
 // ---------- message context menu
 
@@ -3642,6 +3654,7 @@ async function openUserProfile(id, ownPreview=false) {
         u.createdAt ? h('div', { class: 'pf-row' }, icon('calendar'), h('div', {}, h('div', { class: 'row-main' }, joinedText(u.createdAt)))) : null),
       u.px?.track?h('div',{class:'profile-music-feature'},trackEl(u.px.track)):null,
       tagsEl(u),
+      !ownPreview&&chat&&!u.bot&&!u.official?h('button',{class:'btn friend-card-button',onclick:()=>friendCard(u.id)},icon('group'),'Карточка друга · интересы и достижения'):null,
       anonCard(u),
       rewardsSlot,
       interfaceMode(S.settings)==='legacy'?h('div',{class:'legacy-profile-library'},h('div',{class:'pf-section-title'},'Музыка'),playlistsEl(u.px?.playlists),h('div',{class:'pf-section-title'},'Подарки'),gifts,chat?media:null):profileTabs([{id:'gifts',title:'Подарки'+(u.giftsCount?' · '+u.giftsCount:''),content:h('div',{},ownPreview?h('button',{class:'profile-collections-btn',onclick:openCollectibles},icon('gift'),'Мои коллекции и площадка'):null,gifts)},{id:'music',title:'Музыка',content:h('div',{class:'profile-music-library'},playlistsEl(u.px?.playlists)||h('p',{class:'list-note'},'Плейлистов пока нет'),ownPreview?h('button',{class:'btn btn-primary',onclick:()=>{closeTopModal();afterHistory(editProfileModal);}},'Добавить музыку'):null)},...(chat?[{id:'media',title:'Общие фото',content:media}]:[])])),
@@ -3881,7 +3894,7 @@ function settingsModal(focusSection) {
     section('settings','Интерфейс',row('Внешний вид приложения','Переключение сохранится на этом устройстве',seg('interfaceMode',[['modern','Новый интерфейс'],['legacy','Старый интерфейс']],()=>{saveDraft();location.reload();}))),
     section('community','Возможности',h('button',{class:'set-row clickable',onclick:toolsModal},icon('community'),h('span',{},'Все возможности Limochat'))),
     section('shield', 'Родительский контроль', h('button',{class:'set-row clickable',onclick:familyModal},h('div',{class:'set-text'},h('div',{class:'row-main'},'Семья и ограничения'),h('div',{class:'row-sub'},'Привязка аккаунта, родительский PIN и расписание')))),
-    section('palette','Читаемость и производительность',toggleLocal('Лёгкое стекло','Уменьшить размытие для плавной работы','liteGlass'),row('Шрифт сообщений','Выберите удобный стиль',seg('readingFont',[['system','Обычный'],['rounded','Округлый'],['mono','Моно']]))),
+    section('palette','Читаемость и производительность',row('Плотность интерфейса','Размер строк и отступов',seg('density',[['compact','Компактная'],['comfortable','Обычная'],['spacious','Просторная']])),toggleLocal('Лёгкое стекло','Уменьшить размытие для плавной работы','liteGlass'),row('Шрифт сообщений','Выберите удобный стиль',seg('readingFont',[['system','Обычный'],['rounded','Округлый'],['mono','Моно']]))),
     section('sparkles', 'Зимнее настроение', winterSettings()),
     section('sparkles', 'Оформление',
       h('button', { class: 'set-row clickable th-set-row', onclick: () => { themesModal(); } },

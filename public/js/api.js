@@ -10,8 +10,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, body) {
-  const opts = { method, credentials: 'same-origin', headers: {} };
+async function request(method, url, body, {keepalive=false}={}) {
+  const opts = { method, credentials: 'same-origin', headers: {},...(keepalive?{keepalive:true}:{}) };
   if(activeAccountId)opts.headers['X-Limochat-Account']=String(activeAccountId);
   if (body instanceof FormData) {
     opts.body = body;
@@ -37,11 +37,24 @@ export const api = {
   get: (url) => request('GET', `/api${url}`),
   post: (url, body = {}) => request('POST', `/api${url}`, body),
   patch: (url, body = {}) => request('PATCH', `/api${url}`, body),
-  put: (url, body = {}) => request('PUT', `/api${url}`, body),
+  put: (url, body = {}, options) => request('PUT', `/api${url}`, body, options),
   del: (url) => request('DELETE', `/api${url}`),
 };
 
 export const ERRORS = {
+ bad_poll:'Введите вопрос и от 2 до 10 разных вариантов ответа.',
+ bad_vote:'Выберите допустимые варианты ответа.',
+ poll_closed:'Голосование уже завершено.',
+ already_voted:'Ответ в викторине уже принят и не может быть изменён.',
+ bad_section:'Введите название и выберите каналы этого сообщества.',
+ bad_role:'Проверьте название и цвет роли.',
+ bad_event:'Укажите название и дату события в будущем.',
+ event_closed:'Событие уже началось или было отменено.',
+ too_many_sections:'В сообществе уже 20 разделов.',
+ too_many_roles:'В сообществе уже 20 собственных ролей.',
+ too_many_events:'В сообществе уже 100 будущих событий.',
+ bad_draft:'Не удалось сохранить черновик: проверьте длину текста.',
+
  beta_bad_settings:'Укажите название, 1–100 активаций и срок 1–30 дней.',
  beta_access_required:'Для беты требуется действующее приглашение.',
  beta_bad_code:'Код неверен, истёк или уже использован.',

@@ -1,3 +1,4 @@
+import {communityExtras,communityLabels} from './big-update.js';
 // Communities (like Discord servers / Telegram communities): one invite link, shared members and roles,
 // and inside — text chats, announcement channels and voice rooms. Every channel is an ordinary chat
 // (group or channel) tagged with community_id, so messages, calls and pushes work as everywhere else.
@@ -34,6 +35,7 @@ export function serializeCommunity(c, userId) {
     membersCount: q('SELECT COUNT(*) AS n FROM community_members WHERE community_id = ?').get(c.id).n,
     inviteToken: role ? c.invite_token : undefined, // any member may invite friends, like in Discord
     channels: channelRows(c.id).map((r) => ({ id: r.id, title: r.title, kind: r.ckind || 'text', position: r.position })),
+    ...communityExtras(c.id),
     createdAt: c.created_at,
   };
 }
@@ -71,6 +73,8 @@ export function registerCommunities(api, h) {
   function dropMember(cid, uid) {
     const chans = channelRows(cid);
     q('DELETE FROM community_members WHERE community_id = ? AND user_id = ?').run(cid, uid);
+    q('DELETE FROM community_label_members WHERE community_id=? AND user_id=?').run(cid,uid);
+    q('DELETE FROM community_event_guests WHERE user_id=? AND event_id IN (SELECT id FROM community_events WHERE community_id=?)').run(uid,cid);
     for (const ch of chans) {
       q('DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?').run(ch.id, uid);
       kickFromChatCall(ch.id, uid);
@@ -233,7 +237,7 @@ export function registerCommunities(api, h) {
                     ORDER BY m.role = 'owner' DESC, m.role = 'admin' DESC, u.name LIMIT 300`).all(r.c.id, raw, like, like);
     res.json({
       total: q('SELECT COUNT(*) AS n FROM community_members WHERE community_id = ?').get(r.c.id).n,
-      members: rows.map((u) => ({ ...publicUser(u), role: u.role, joinedAt: u.joined_at })),
+      members: rows.map((u) => ({ ...publicUser(u), role: u.role, joinedAt: u.joined_at,labels:communityLabels(r.c.id,u.id) })),
     });
   });
 

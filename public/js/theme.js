@@ -13,6 +13,7 @@
   // "Liquid Glass" is the default look; "classic" is the flat one.
   document.documentElement.dataset.style = s.style || 'glass';
   document.documentElement.dataset.wallpaper = s.wallpaper || 'auto';
+  document.documentElement.dataset.density=['compact','comfortable','spacious'].indexOf(s.density)>=0?s.density:'comfortable';
   document.documentElement.dataset.motion = s.reduceMotion ? 'reduced' : 'full';
   document.documentElement.style.setProperty('--msg-size', (s.textSize || 15.5) + 'px');
 })();
