@@ -103,6 +103,8 @@ export function rollbackInstallation(app,backup){
  check(fs.statSync(path.join(old,'server/index.js')).isFile(),'incomplete_backup');
  // Preserve live data, including messages/files accepted after the restart.
  const media=path.join(app,'server/media.js');
+ const updater=path.join(app,'deploy/update.sh');
+ const retainedUpdater=fs.existsSync(updater)&&fs.readFileSync(updater,'utf8').includes('nova-failed-release.json')?fs.readFileSync(updater):null;
  const retained=fs.existsSync(media)&&fs.readFileSync(media,'utf8').includes('beyond_cloud_objects')?fs.readFileSync(media):null;
  for(const name of fs.readdirSync(app)){
   if(['data','.git','.env'].includes(name))continue;
@@ -113,6 +115,7 @@ export function rollbackInstallation(app,backup){
   fs.cpSync(path.join(old,name),path.join(app,name),{recursive:true,preserveTimestamps:true,verbatimSymlinks:true});
  }
  if(retained)fs.writeFileSync(media,retained);
+ if(retainedUpdater)fs.writeFileSync(updater,retainedUpdater,{mode:0o755});
  fs.chmodSync(path.join(app,'.env'),manifest.envMode);
  if(process.getuid?.()===0)fs.chownSync(path.join(app,'.env'),manifest.envUid,manifest.envGid);
  patchEnvironment(app,{BEYOND_SCHEMA_ENABLED:'0',BEYOND_DISABLED:'1'});

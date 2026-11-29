@@ -38,3 +38,7 @@ Node 24.22.3, один локальный прогон; время не бенч
 
 ## Финальная проверка checkpoint
 Повторный полный прогон после server hardening: 227/227, duration5137ms. Дополнительно проверены Cloud filename malformed UTF16, UTF8 prefix sniffing/header encoding и сохранение pending webhook при глобальном disable. Никаких production endpoints для этого прогона не использовалось. Browser-runtime/реальные телефоны всё ещё недоступны; release candidate не объявлен.
+
+
+## Nova production recovery — 2026-11-29
+GitHub Actions46285050960 и46285166019: 231/231 tests, shell syntax, JS syntax, installed client build passed. Production run46285246446: test job success, live-smoke141416291533 success against actual public /api/config and /api/beyond/status. Observed release4fb2f6f, fingerprinted client, unauthorized401. No authenticated browser/mobile E2E, private account inspection or real translation provider test was performed. Latest anti-retry rollback fix has a regression assertion and must pass the same CI before promotion.

@@ -11,6 +11,8 @@ function fixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'nova-release-')),app=path.join(root,'app');
  fs.mkdirSync(path.join(app,'data/media'),{recursive:true});
  fs.mkdirSync(path.join(app,'server'));
+ fs.mkdirSync(path.join(app,'deploy'));
+ fs.writeFileSync(path.join(app,'deploy/update.sh'),'old updater');
  fs.writeFileSync(path.join(app,'server/index.js'),'old code');
  fs.writeFileSync(path.join(app,'server/media.js'),'old media code');
  fs.writeFileSync(path.join(app,'.env'),'DATA_DIR=data\nADMIN_TOTP_SECRET=unchanged\n',{mode:0o640});
@@ -60,9 +62,11 @@ test('Nova rollback retains new live messages, media and Cloud retention guard',
   db.exec("INSERT INTO messages VALUES(2,'accepted after restart')");db.close();
   fs.writeFileSync(path.join(f.app,'data/media/new'),'new file');
   fs.writeFileSync(path.join(f.app,'server/index.js'),'new code');
+  fs.writeFileSync(path.join(f.app,'deploy/update.sh'),'nova-failed-release.json guard');
   fs.writeFileSync(path.join(f.app,'server/media.js'),'beyond_cloud_objects retention guard');
   const result=rollbackInstallation(f.app,backup);
   assert.equal(result.dataRestored,false);
+  assert.match(fs.readFileSync(path.join(f.app,'deploy/update.sh'),'utf8'),/nova-failed-release.json/);
   assert.equal(fs.readFileSync(path.join(f.app,'server/index.js'),'utf8'),'old code');
   assert.match(fs.readFileSync(path.join(f.app,'server/media.js'),'utf8'),/beyond_cloud_objects/);
   assert.equal(fs.readFileSync(path.join(f.app,'data/media/new'),'utf8'),'new file');
