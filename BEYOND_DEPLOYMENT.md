@@ -27,3 +27,6 @@ node scripts/beyond-migrate.mjs up /absolute/path/to/test-copy/limoninior.db
 8. Проверить /api/beyond/status после входа. Без auth 401; выключенный Hub 403; включённый флаг с отсутствующей миграцией 503; собственная раскладка сохраняется, чужая не читается; UI capability остаётся false. Проверить прежние /api/chats, вход, семейные ограничения. Никакого автоматического присоединения к новостному каналу нет.
 
 Новые worker/storage/translation secrets не требуются для этого checkpoint. Для Cloud/Dev/Translate инфраструктура ещё не готова. Не делать rollout широким до их отдельных проверок. Подробности отката: BEYOND_ROLLBACK.md.
+
+## Cloud 3A
+Повторный up применяет только недостающую миграцию 2, сохраняя checksum1. BEYOND_CLOUD_QUOTAS='{"free":104857600}' — пример явного лимита только для изолированного теста, не новая стоимость или тариф. Настоящие лимиты задаёт владелец; без них upload/import закрыты. Настроить BEYOND_CLOUD_MAX_VERSIONS/BEYOND_CLOUD_TRASH_DAYS при необходимости. Флаг Cloud выключен по умолчанию. Объекты хранятся в DATA_DIR/cloud; копия media также обязательна для backup из-за импортов. Для отправки hard links cloud и media должны быть на одном filesystem. GC запускать сначала dry-run, scheduler не настраивался.

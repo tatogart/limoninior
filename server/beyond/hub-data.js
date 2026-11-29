@@ -47,12 +47,13 @@ export function createHubData({ db, familyPolicy = () => null, activeRoomForChat
       }
       if (type === 'pulse') {
         const username = String(user.username || '').toLowerCase();
-        const candidates = q(`SELECT m.id,m.chat_id chatId,m.text,m.created_at createdAt FROM messages m
+        const candidates = q(`SELECT m.id,m.chat_id chatId,m.text,m.created_at createdAt,EXISTS(SELECT 1 FROM messages original WHERE original.id=m.reply_to AND original.chat_id=m.chat_id AND original.sender_id=:uid) isReply FROM messages m
           JOIN chats c ON c.id=m.chat_id JOIN chat_members cm ON cm.chat_id=c.id
           WHERE ${permitted} AND m.sender_id<>:uid AND m.id>cm.last_read_id AND m.created_at>:since
           AND (instr(lower(m.text),:mention)>0 OR EXISTS(SELECT 1 FROM messages original WHERE original.id=m.reply_to AND original.chat_id=m.chat_id AND original.sender_id=:uid))
-          ORDER BY m.id DESC LIMIT 8`).all({ ...params(uid), since: Date.now() - 7 * 86400000, mention: '@' + username });
-        return { items: candidates, tasks: q('SELECT count(*) n FROM workspace_tasks WHERE user_id=? AND done=0').get(uid).n };
+          ORDER BY m.id DESC LIMIT 32`).all({ ...params(uid), since: Date.now() - 7 * 86400000, mention: '@' + username });
+        const mention=new RegExp('(^|[^a-z0-9_])@'+username+'(?![a-z0-9_])','i');
+        return { items: candidates.filter(m=>m.isReply||mention.test(m.text)).slice(0,8), tasks: q('SELECT count(*) n FROM workspace_tasks WHERE user_id=? AND done=0').get(uid).n };
       }
       throw hubError('hub_widget_unavailable', 503);
     },

@@ -1,3 +1,4 @@
+import { CLOUD_SCHEMA } from './cloud-schema.js';
 import { createHash } from 'node:crypto';
 
 const up = `
@@ -21,6 +22,7 @@ CREATE TABLE beyond_hub_preferences (
  FOREIGN KEY(user_id,active_layout) REFERENCES beyond_hub_layouts(user_id,id)
 );
 `;
+const cloudChecksum=createHash('sha256').update(CLOUD_SCHEMA).digest('hex');
 const checksum = createHash('sha256').update(up).digest('hex');
 export const BEYOND_MIGRATION = Object.freeze({ version: 1, checksum });
 
@@ -33,28 +35,32 @@ function ledger(db) {
   return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='beyond_migrations'").get();
 }
 function verify(db) {
-  if (!ledger(db)) return false;
-  const rows = db.prepare('SELECT version,checksum FROM beyond_migrations ORDER BY version').all();
-  if (rows.some(r => r.version !== 1 || r.checksum !== checksum)) throw new Error('beyond_migration_mismatch');
-  return rows.length === 1;
+  if (!ledger(db)) return 0;
+  const rows=db.prepare('SELECT version,checksum FROM beyond_migrations ORDER BY version').all();
+  const checksums=[checksum,cloudChecksum];
+  if(rows.some((r,i)=>r.version!==i+1||r.checksum!==checksums[i]))throw new Error('beyond_migration_mismatch');
+  return rows.length;
 }
-export function beyondSchemaReady(db) { return verify(db); }
-export function applyBeyondMigrations(db) {
-  return transaction(db, () => {
-    if (verify(db)) return { applied: false, version: 1 };
-    db.exec('CREATE TABLE IF NOT EXISTS beyond_migrations(version INTEGER PRIMARY KEY,checksum TEXT NOT NULL,applied_at INTEGER NOT NULL)');
-    db.exec(up);
-    db.prepare('INSERT INTO beyond_migrations VALUES(?,?,?)').run(1, checksum, Date.now());
-    return { applied: true, version: 1 };
-  });
+export function beyondSchemaReady(db,required=1){return verify(db)>=required;}
+export function applyBeyondMigrations(db){
+ return transaction(db,()=>{
+  const current=verify(db);
+  if(current===2)return {applied:false,version:2};
+  db.exec('CREATE TABLE IF NOT EXISTS beyond_migrations(version INTEGER PRIMARY KEY,checksum TEXT NOT NULL,applied_at INTEGER NOT NULL)');
+  for(const [index,sql] of [up,CLOUD_SCHEMA].entries())if(index>=current){
+   db.exec(sql);db.prepare('INSERT INTO beyond_migrations VALUES(?,?,?)').run(index+1,[checksum,cloudChecksum][index],Date.now());
+  }
+  return {applied:true,version:2};
+ });
 }
 // Data-preserving rollback: nonempty schemas must be retained and disabled, never silently dropped.
 export function rollbackBeyondMigrations(db) {
   return transaction(db, () => {
     if (!verify(db)) return { rolledBack: false };
-    for (const table of ['beyond_hub_layouts', 'beyond_hub_preferences']) {
+    for (const table of ['beyond_hub_layouts', 'beyond_hub_preferences',...(verify(db)>=2?['beyond_cloud_files','beyond_cloud_objects','beyond_cloud_audit']:[])]) {
       if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) throw new Error('beyond_rollback_has_data');
     }
+    if(verify(db)>=2)db.exec('DROP TABLE beyond_cloud_grants; DROP TABLE beyond_cloud_versions; DROP TABLE beyond_cloud_audit; DROP TABLE beyond_cloud_files; DROP TABLE beyond_cloud_objects;');
     db.exec('DROP TABLE beyond_hub_preferences; DROP TABLE beyond_hub_layouts; DROP TABLE beyond_migrations;');
     return { rolledBack: true };
   });

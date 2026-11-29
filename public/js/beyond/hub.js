@@ -3,13 +3,14 @@ import {api} from '../api.js';
 import {t,getLanguage,setLanguage} from './i18n.js';
 import {WIDGETS} from './widget-registry.js';
 const labels={messages:'Переписки',pulse:'Активность',cloud:'Облако',rooms:'Комнаты',spaces:'Пространства',miniapps:'Мини-приложения',account:'Аккаунт',notes:'Заметки',updates:'Обновления'};
+const sizeText=n=>new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(n/1048576)+' MB';
 const clone = value => JSON.parse(JSON.stringify(value));
 const storageKey = uid => `limo.beyond.hub.layout.${uid}`;
 function cached(uid){try{return JSON.parse(localStorage.getItem(storageKey(uid))||'null');}catch{return null;}}
 function cache(uid,value){try{localStorage.setItem(storageKey(uid),JSON.stringify(value));}catch{/* in-memory editing remains available */}}
 export function loadBeyondStyles(){if(!document.querySelector('#beyond-style'))document.head.append(h('link',{id:'beyond-style',rel:'stylesheet',href:'/css/beyond.css'}));}
 
-export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capabilities={}}){
+export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capabilities={},onOpenCloud}){
  loadBeyondStyles();
  const controls=h('div',{class:'beyond-toolbar'}),grid=h('div',{class:'beyond-grid'}),notice=h('div',{class:'beyond-notice',role:'status','aria-live':'polite'});
  const root=h('div',{class:'beyond-hub'},h('p',{class:'beyond-greeting'},t('Добро пожаловать, {name}',{name:me.name})),controls,notice,grid);
@@ -61,6 +62,7 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    const selector=h('select',{'aria-label':t('Название раскладки'),onchange:async event=>{if(dirty||saving){event.target.value=current.id;announce('Сохраняем…');await save();return;}current=clone(layouts.find(l=>l.id===event.target.value));remember();await preferences({activeLayout:current.id});draw();}},layouts.map(l=>h('option',{value:l.id,selected:l.id===current.id},l.name)));
    const start=h('select',{'aria-label':t('Стартовый экран'),onchange:e=>preferences({startScreen:e.target.value})},[['chats','Чаты'],['hub','Главная'],['last_chat','Последний чат']].map(([id,label])=>h('option',{value:id,selected:prefs?.startScreen===id},t(label))));
    controls.replaceChildren(selector,button(edit?'Готово':'Настроить Hub',()=>{edit=!edit;draw();}),button('Найти чат',()=>{modal.close();onSearch?.();}),h('label',{},t('Стартовый экран'),start),button(getLanguage()==='ru'?'English':'Русский',()=>{setLanguage(getLanguage()==='ru'?'en':'ru');draw();},{'aria-label':t('Сменить язык')}));
+   if(onOpenCloud)controls.append(button('Облако',()=>{modal.close();onOpenCloud();}));
    if(!edit)return;
    const rename=h('input',{class:'input',value:current.name,maxLength:80,'aria-label':t('Название раскладки'),onchange:e=>{if(e.target.value.trim()){current.name=e.target.value.trim();update(current.layout);}}});controls.append(rename);
    const title=h('input',{class:'input',placeholder:t('Название раскладки'),maxLength:80});
@@ -97,6 +99,7 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    try{
      const result=await get('/beyond/hub/widgets/'+w.type+'?'+new URLSearchParams(w.settings));if(disposed||!body.isConnected)return;
      body.replaceChildren();
+     if(w.type==='cloud'){body.append(h('p',{},sizeText(result.quota.used)+' / '+(result.quota.limit?sizeText(result.quota.limit):'—')),button('Облако',()=>{modal.close();onOpenCloud?.();}));return;}
      if(w.type==='account'){body.append(h('strong',{},result.name),h('p',{},'@'+result.username),h('p',{},t('Лимоны')+': '+result.coins),h('p',{},t('Подписка')+': '+(result.subscription||t('Без подписки'))));return;}
      if(w.type==='notes'){
        if(!result.chatId){body.append(button('Создать личную заметку',async()=>{try{await api.post('/chats/private',{userId:me.id});loadWidget(w,body);}catch(e){error(e);}}));return;}

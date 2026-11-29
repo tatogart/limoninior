@@ -26,3 +26,6 @@ Node 24.22.3, один локальный прогон; время не бенч
 
 ## Hub 2A
 211/211 тестов (5.277 с wall), 201 JS-файл, 0 синтаксических ошибок (19.367 с), сборка 3ee885cbebeac781 успешна. Дополнительно проверены bounded data adapters, приватность заметок, отзыв членства, скрытые чаты, family channel/bot restrictions, существующие room summaries, отсутствие фальшивых модулей. Browser QA остаётся невыполненным; CSS/reduced-motion реализованы, но визуально не проверены.
+
+## Cloud 3A
+Полный набор: 217/217 тестов, 5.198 с wall. 209 JS/MJS файлов, 0 ошибок, 19.59 с. Сборка 2f5cc788d3ea596c успешна. Реальный HTTP upload/download/grant/revoke/trash/restore подтверждён. Отдельно проверены quota transaction rollback, folder cycles, ACL/expiry, потеря членства, версии/логические копии, удержание media, MIME sniffing/path traversal и идемпотентный bounded GC. Browser UI и офлайн-очередь Cloud не проверены/не реализованы соответственно.

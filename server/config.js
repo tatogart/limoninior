@@ -1,3 +1,4 @@
+import { readCloudConfig } from './beyond/cloud-storage.js';
 import { readBeyondPolicy } from './beyond/policy.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,7 @@ const list = (v) => (v || '').split(',').map((s) => s.trim().toLowerCase()).filt
 export const config = {
   root,
   beyond: readBeyondPolicy(env),
+  cloud: readCloudConfig(env),
   isProd,
   port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',

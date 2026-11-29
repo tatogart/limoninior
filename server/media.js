@@ -161,6 +161,11 @@ export function saveImage(file, { ownerId, kind, chatId = null, maxBytes = 10 * 
 
 export function deleteMediaFile(name) {
   if (!name) return;
+  // Cloud imports retain the original physical object; deleting a chat attachment must not
+  // destroy another account's saved logical file (including trash and historical versions).
+  if(q("SELECT 1 FROM sqlite_master WHERE name='beyond_cloud_objects' AND type='table'").get() &&
+     q(`SELECT 1 FROM beyond_cloud_objects o WHERE o.backend='media' AND o.filename=? AND
+       (EXISTS(SELECT 1 FROM beyond_cloud_files f WHERE f.object_id=o.id) OR EXISTS(SELECT 1 FROM beyond_cloud_versions v WHERE v.object_id=o.id))`).get(name))return;
   q('DELETE FROM media WHERE name = ?').run(name);
   fs.rm(path.join(mediaDir, path.basename(name)), { force: true }, () => {});
 }

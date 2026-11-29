@@ -626,7 +626,7 @@ function startApp() {
     beyondClient?.dispose();
     const {initBeyond}=await import('./beyond/client.js');
     beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink,
-      addNavigation:()=>V.navigation.add('hub','community','Hub'),
+      addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,
       openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
       openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
       onSearch:()=>afterHistory(()=>V.search.focus())});
@@ -2230,6 +2230,7 @@ function showMessageMenu(m, x, y) {
       : { icon: 'pin', label: 'Закрепить', onClick: () => pinMessage(c, m) }) : null,
     isChannel(c) && channelLink(c) ? { icon: 'share', label: 'Ссылка на канал', onClick: () => copyText(channelLink(c)) } : null,
     ...(c.preview ? [] : workspaceMessageItems(m)),
+    ...(c.preview ? [] : beyondClient?.messageActions(m)||[]),
     ...(c.preview ? [] : reminderItems(m)),
     m.text && m.kind !== 'sticker' ? { icon: 'copy', label: 'Копировать', onClick: () => copyText(m.text) } : null,
     m.kind === 'image' ? { icon: 'download', label: 'Открыть фото', onClick: () => openViewer(m) } : null,

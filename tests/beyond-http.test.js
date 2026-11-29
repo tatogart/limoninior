@@ -16,7 +16,7 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
   const child = spawn(process.execPath, ['server/index.js'], {
     env: { ...process.env, DATA_DIR: directory, PORT: String(port), HOST: '127.0.0.1', APP_ORIGIN: origin, NODE_ENV: 'development',
       ADMIN_USERNAMES: 'beyondadmin', ADMIN_EMAILS: 'admin@example.test', ADMIN_IPS: '', ADMIN_TOTP_SECRET: 'JBSWY3DPEHPK3PXP',
-      BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
+      BEYOND_CLOUD_QUOTAS:'{"free":1048576}', BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '', db;
@@ -45,6 +45,21 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     assert.equal((await request('POST', '/api/admin/platform', { features: { limo_hub_enabled: true } }, admin.cookie)).status, 200);
     assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 503);
     applyBeyondMigrations(db);
+    await request('POST','/api/admin/platform',{features:{limo_cloud_enabled:true}},admin.cookie);
+    const form=new FormData();form.append('file',new Blob(['real uploaded content'],{type:'text/html'}),'note.txt');
+    const uploadResponse=await fetch(origin+'/api/beyond/cloud/upload',{method:'POST',headers:{origin,cookie:tester.cookie,'x-limochat-account':String(tester.body.user.id)},body:form});
+    assert.equal(uploadResponse.status,200);const uploaded=await uploadResponse.json();assert.equal(uploaded.mime,'text/plain');
+    const content=await fetch(origin+'/api/beyond/cloud/files/'+uploaded.id+'/content',{headers:{cookie:tester.cookie}});
+    assert.equal(await content.text(),'real uploaded content');assert.equal(content.headers.get('cache-control'),'no-store');
+    assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,admin.cookie)).status,404);
+    const grant=await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/grants',{userId:admin.body.user.id,role:'read',expiresAt:null},tester.cookie);assert.equal(grant.status,200);
+    const shared=await fetch(origin+'/api/beyond/cloud/files/'+uploaded.id+'/content',{headers:{cookie:admin.cookie}});assert.equal(await shared.text(),'real uploaded content');
+    await request('DELETE','/api/beyond/cloud/files/'+uploaded.id+'/grants/'+grant.body.id,undefined,tester.cookie);
+    assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,admin.cookie)).status,404);
+    await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/trash',{},tester.cookie);
+    assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,tester.cookie)).status,404);
+    await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/restore',{},tester.cookie);
+
     const body = { name: 'Home', version: 0, layout: { widgets: [] } };
     assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { origin: 'https://untrusted.invalid' })).status, 403);
     assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { 'x-limochat-account': String(admin.body.user.id) })).status, 409);

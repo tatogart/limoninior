@@ -1,3 +1,4 @@
+import { registerCloud } from './cloud-routes.js';
 import { createHubData } from './hub-data.js';
 import rateLimit from 'express-rate-limit';
 import { BEYOND_FEATURES, beyondAccess } from './policy.js';
@@ -6,7 +7,7 @@ import { createHubStore, HUB_LIMITS } from './layouts.js';
 
 // Call only AFTER authentication, completed-profile and family middleware.
 // No import of api.js/db.js: dependency injection keeps the migration/store testable.
-export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources }) {
+export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUser, hubSources, cloudSources }) {
   const store = createHubStore(db);
   const data = hubSources ? createHubData({db,...hubSources}) : null;
   const available = () => policy.schemaEnabled && beyondSchemaReady(db);
@@ -21,8 +22,8 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
       schemaReady: available(),
       features: Object.fromEntries(Object.keys(BEYOND_FEATURES).map(key => [key, access(req, key) && available()])),
       modules: {
-        hub: { status: 'partial', settingsAvailable: access(req, 'limo_hub_enabled') && available(), interfaceAvailable: !!data, widgets: data?.capabilities || {} },
-        cloud: { status: 'not_implemented', available: false },
+        hub: { status: 'partial', settingsAvailable: access(req, 'limo_hub_enabled') && available(), interfaceAvailable: !!data, widgets: {...data?.capabilities,cloud:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2)} },
+        cloud: { status: 'partial', available:!!cloudStore&&access(req,'limo_cloud_enabled')&&beyondSchemaReady(db,2) },
         dev: { status: 'not_implemented', available: false },
         translate: { status: 'infrastructure_required', available: false },
       },
@@ -45,6 +46,7 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
   };
   const changed = uid => emitToUser(uid, 'hub:changed', { scope: 'settings' });
   api.get('/beyond/hub/widgets/:type', wrap((req,res) => {
+    if(req.params.type==='cloud'){if(!cloudStore||!access(req,'limo_cloud_enabled')||!beyondSchemaReady(db,2))return res.status(503).json({error:'hub_widget_unavailable'});return res.json({quota:cloudStore.quota(req.user.id),...cloudStore.list(req.user.id,{section:'recent'})});}
     if(!data) return res.status(503).json({error:'hub_widget_unavailable'});
     res.json(data.load(req.params.type,req.user,req.query));
   }));
@@ -62,4 +64,8 @@ export function registerBeyond(api, { db, policy, platform, betaGrant, emitToUse
     const preferences = store.savePreferences(req.user.id, req.body);
     changed(req.user.id); res.json(preferences);
   }));
+  const gate=key=>(req,res,next)=>{res.set('Cache-Control','no-store');if(!access(req,key))return res.status(403).json({error:'feature_off'});if(!available())return res.status(503).json({error:'beyond_schema_required'});next();};
+  api.use('/beyond/cloud',limiter);
+  const cloudStore=cloudSources?registerCloud(api,{db,...cloudSources,gate,emitToUser}):null;
+
 }

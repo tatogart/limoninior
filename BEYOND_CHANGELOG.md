@@ -13,3 +13,6 @@
 
 ## Hub 2A
 Ленивый редактор Hub и реальная навигация обоих клиентов, RU/EN, CAS conflict controls, offline layout-only persistence и отдельные data loaders. Переиспользованы workspace notes, release notes, group calls, существующие сообщения/задачи. Три новых data-security теста. Никакой публикации на основном сервере.
+
+## Cloud 3A
+Локальный Cloud с ACL/грантами/квотами, менеджер файлов, версии/корзина, импорт вложений без физического копирования, hard-linked отправка в существующие чаты. Новая миграция2 и bounded GC worker. Отключены public links/resumable/AV до реальной реализации. Подробности ограничений в LIMO_CLOUD.md.

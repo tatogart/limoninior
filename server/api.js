@@ -28,7 +28,7 @@ import {
 import {
   isValidSticker, giftById, stickerInfo, SUPPORTER_OFFER, PLANS, planById, FREE_FILE_MB, isDangerousFile, fileExt,
 } from '../public/js/catalog.js';
-import { upload, uploadFile, saveImage, saveFile, saveVoice, saveVideo, copyMedia, deleteMediaFile } from './media.js';
+import { upload, uploadFile, saveImage, saveFile, saveVoice, saveVideo, copyMedia, deleteMediaFile, safeFileName } from './media.js';
 import { sendPush, saveSubscription, removeSubscription, vapidPublicKey } from './push.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -734,7 +734,7 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
-registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan}});
+registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan},cloudSources:{config,uploadFile,fileLimitMB,activePlan,familyPolicy,blockedBetween,safeFileName,shareSources:{postError,insertMessage,broadcastNewMessage,fileExt,isDangerousFile}}});
 api.post('/chats/:id/polls',featureGate('extras'));
 registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});
