@@ -1,5 +1,6 @@
 // Moderation & platform controls: reports from users, temporary bans and mutes, stop words,
 // maintenance mode, feature switches, the announcement banner and daily-activity stats.
+import { BEYOND_FEATURES } from './beyond/policy.js';
 import { anonSnapshot } from './anon.js';
 import rateLimit from 'express-rate-limit';
 import { db, q, now, kvGet, kvSet } from './db.js';
@@ -33,11 +34,11 @@ for (const [col, ddl] of [['banned_until', 'INTEGER NOT NULL DEFAULT 0'], ['ban_
 }
 
 export const REASONS = { spam: 'Спам', abuse: 'Оскорбления', scam: 'Мошенничество', nsfw: 'Непристойное', violence: 'Насилие', fake: 'Выдаёт себя за другого', other: 'Другое' };
-export const FEATURES = { stories: 'Истории', communities: 'Сообщества', bots: 'Боты', extras: 'Капсулы и колесо решений' };
+export const FEATURES = { ...BEYOND_FEATURES, stories: 'Истории', communities: 'Сообщества', bots: 'Боты', extras: 'Капсулы и колесо решений' };
 
 // ---------------------------------------------------------------- platform settings
 
-const DEFAULTS = { registration: true, maintenance: false, banner: null, stopWords: [], features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, true])) };
+const DEFAULTS = { registration: true, maintenance: false, banner: null, stopWords: [], features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, !Object.hasOwn(BEYOND_FEATURES, k)])) };
 let cache = null;
 export function platform() {
   if (!cache) {

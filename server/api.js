@@ -1,3 +1,4 @@
+import { registerBeyond } from './beyond/routes.js';
 import {registerBigUpdate,pollView,communityLabels} from './big-update.js';
 import {betaGrant} from './beta.js';
 import {registerTeamApi} from './team-recruitment.js';
@@ -733,6 +734,7 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
+registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser});
 api.post('/chats/:id/polls',featureGate('extras'));
 registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});

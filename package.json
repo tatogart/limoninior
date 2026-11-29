@@ -13,7 +13,8 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "NODE_ENV=development DEV_LOGIN=1 node --disable-warning=ExperimentalWarning --watch server/index.js",
     "admin:totp": "node scripts/admin-totp.js",
-    "check": "node --check server/*.js && node --check public/js/*.js"
+    "check": "node scripts/check-js.mjs",
+    "beyond:migrate": "node scripts/beyond-migrate.mjs"
   },
   "dependencies": {
     "express": "^5.2.1",

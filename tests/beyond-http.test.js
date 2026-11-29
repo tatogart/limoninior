@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { applyBeyondMigrations } from '../server/beyond/migrations.js';
+
+test('real API preserves auth, Origin, account binding, family checks and admin emergency disable', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'limo-beyond-http-'));
+  const probe = net.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r));
+  const port = probe.address().port; await new Promise(r => probe.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, ['server/index.js'], {
+    env: { ...process.env, DATA_DIR: directory, PORT: String(port), HOST: '127.0.0.1', APP_ORIGIN: origin, NODE_ENV: 'development',
+      ADMIN_USERNAMES: 'beyondadmin', ADMIN_EMAILS: 'admin@example.test', ADMIN_IPS: '', ADMIN_TOTP_SECRET: 'JBSWY3DPEHPK3PXP',
+      BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let logs = '', db;
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(Error(`Startup failed: ${logs}`)), 15000);
+      child.stdout.on('data', data => { logs += data; if (logs.includes('listening on')) { clearTimeout(timeout); resolve(); } });
+      child.stderr.on('data', data => { logs += data; });
+      child.once('exit', code => { clearTimeout(timeout); reject(Error(`Server exited ${code}: ${logs}`)); });
+    });
+    const request = async (method, url, body, cookie = '', extraHeaders = {}) => {
+      const response = await fetch(origin + url, { method, headers: { origin, cookie, 'content-type': 'application/json', ...extraHeaders }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return { status: response.status, body: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] };
+    };
+    assert.equal((await request('GET', '/api/beyond/status')).status, 401);
+    const admin = await request('POST', '/api/auth/register', { username: 'beyondreviewer', name: 'Reviewer', password: 'Test-beyond-password-123' });
+    const tester = await request('POST', '/api/auth/register', { username: 'beyondtester', name: 'Tester', password: 'Test-beyond-password-456' });
+    assert.equal(admin.status, 200); assert.equal(tester.status, 200);
+    db = new DatabaseSync(path.join(directory, 'limoninior.db')); db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+    db.prepare("UPDATE users SET username='beyondadmin' WHERE id=?").run(admin.body.user.id);
+    db.prepare('UPDATE sessions SET admin_until=? WHERE user_id=?').run(Date.now() + 600000, admin.body.user.id);
+    assert.equal((await request('GET', '/api/beyond/status', undefined, tester.cookie)).body.features.limo_hub_enabled, false);
+    assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 403);
+    assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='beyond_migrations'").get().n, 0);
+    assert.equal((await request('POST', '/api/admin/platform', { features: { limo_hub_enabled: true } }, tester.cookie)).status, 404);
+    assert.equal((await request('POST', '/api/admin/platform', { features: { limo_hub_enabled: true } }, admin.cookie)).status, 200);
+    assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 503);
+    applyBeyondMigrations(db);
+    const body = { name: 'Home', version: 0, layout: { widgets: [] } };
+    assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { origin: 'https://untrusted.invalid' })).status, 403);
+    assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie, { 'x-limochat-account': String(admin.body.user.id) })).status, 409);
+    assert.equal((await request('PUT', '/api/beyond/hub/layouts/home', body, tester.cookie)).status, 200);
+    assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, admin.cookie)).body.layouts.length, 0);
+    db.prepare('INSERT INTO family_links(child,parent,controls) VALUES(?,?,?)').run(tester.body.user.id, admin.body.user.id, JSON.stringify({ paused: true }));
+    assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).body.error, 'family_paused');
+    db.prepare('DELETE FROM family_links WHERE child=?').run(tester.body.user.id);
+    await request('POST', '/api/admin/platform', { features: { limo_hub_enabled: false } }, admin.cookie);
+    assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 403);
+    assert.equal(db.prepare('SELECT count(*) n FROM beyond_hub_layouts').get().n, 1);
+    assert.equal((await request('GET', '/api/chats', undefined, tester.cookie)).status, 200);
+  } finally {
+    db?.close(); child.kill();
+    await new Promise(resolve => child.exitCode !== null ? resolve() : child.once('exit', resolve));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
