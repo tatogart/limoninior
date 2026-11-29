@@ -15,4 +15,4 @@
 .beyond-miniapp{border:0;width:100%;height:70dvh;border-radius:18px;background:var(--bg-2,var(--back))}
 .beyond-composer-tools{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px;background:var(--bg-2,var(--back));flex-shrink:0}.beyond-composer-tools .beyond-button{font-size:12px;padding:5px 10px;min-height:32px}.beyond-translation{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere;padding:14px}.beyond-auto-translation{border-top:1px solid var(--border,var(--edge));margin-top:8px;padding-top:8px;white-space:pre-wrap}.beyond-auto-translation small{font-size:11px;opacity:.8}.beyond-auto-translation+.beyond-button{min-height:28px;font-size:11px;padding:4px 8px}
 
-:root[data-motion=reduced] .beyond-widget{animation:none;backdrop-filter:none}
+
