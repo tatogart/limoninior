@@ -28,6 +28,7 @@ export const EFFECTS = {
 // base: light | dark; wall: 3-4 mesh colors + backdrop; bubble: outgoing bubble color (optional).
 const T = (id, name, emoji, base, accent, accent2, wall, more = {}) => ({ id, name, emoji, base, accent, accent2, wall, radius: 18, font: 'system', effect: 'none', pattern: false, ...more });
 export const PRESETS = [
+  T('vice-six', 'GTA VI · Vice Sunset', '🌴', 'dark', '#ff88bd', '#5de8df', ['#8c256d', '#22566c', '#55296f', '#160e25'], { bg: '#160e25', bg2: '#241a35', bubble: '#56344f', radius: 22 }),
   T('winter', 'Зимнее настроение', '❄️', 'light', '#287fbc', '#8bcfe5', ['#bae6fd', '#e0e7ff', '#cffafe', '#f4fbff'], { effect: 'snow', radius: 22, font: 'rounded' }),
   T('lemonade', 'Лимонад', '🍋', 'light', '#5cb85c', '#c3e15a', ['#d9f99d', '#bbf7d0', '#fef08a', '#fbfde8'], { pattern: true }),
   T('sky', 'Небо', '☁️', 'light', '#3390ec', '#6fc3ff', ['#bae6fd', '#c7d2fe', '#e0f2fe', '#f8fbff']),

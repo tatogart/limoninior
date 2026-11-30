@@ -179,3 +179,9 @@
 @media(max-width:640px){.sidebar{padding-top:16px}.sidebar-title{margin-bottom:14px}.sidebar-heading p{font-size:11px}.chat-item{padding:12px 9px}.chat-item-top strong{font-size:14px}.chat-item-bottom>span{font-size:12px}.chat-item .avatar{width:42px!important;height:42px!important}.conversation-start{max-width:100%;padding-inline:12px}}
 
 .beta-language{font:inherit;color:var(--ink);background:var(--back);border:1px solid var(--edge);border-radius:10px;padding:8px;min-height:40px;max-width:150px}
+
+/* Vice Sunset: color tokens only; communication layout stays unchanged. */
+[data-appearance=vice-six][data-theme=dark]{--ink:#f5ecfa;--muted:#c0a9c9;--surface:#241a35dd;--edge:#f4a1d629;--accent:#ff88bd;--accent-soft:#6b365e;--out:#56344f;--back:#160e25;--glow:#d946a0;--shadow:0 20px 50px #09051133}
+[data-appearance=vice-six][data-theme=dark] .glass,[data-appearance=vice-six][data-theme=dark] .sidebar{background:linear-gradient(145deg,#291c3aee,#1c1429ee);border-color:#ff88bd26}
+[data-appearance=vice-six][data-theme=dark] .chat-item.active{background:linear-gradient(110deg,#74335599,#275e6380);border-color:#ff88bd38}
+[data-appearance=vice-six] .ambient-two{background:#693b95}

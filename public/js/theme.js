@@ -2,6 +2,7 @@
 (function () {
   var s = {};
   try { s = JSON.parse(localStorage.getItem('limoninior.settings') || '{}'); } catch (e) { /* storage unavailable */ }
+  if(s.appearanceRelease!=='vice-20261130'){s.themeId='vice-six';s.themeBase='dark';s.appearanceRelease='vice-20261130';try{localStorage.setItem('limoninior.settings',JSON.stringify(s));}catch{}}
   var mode=s.interfaceMode==='legacy'?'legacy':'modern';
   document.documentElement.dataset.interface=mode;
   var uiStyles=document.getElementById('interface-styles');if(uiStyles)uiStyles.disabled=mode==='legacy';
@@ -9,6 +10,7 @@
   if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   if (s.themeId && s.themeBase && location.pathname.indexOf('/admin') !== 0) theme = s.themeBase; // a custom theme decides light/dark
   document.documentElement.dataset.theme = theme;
+  if(s.themeId==='vice-six'){document.documentElement.dataset.custom='vice-six';document.documentElement.style.setProperty('--bg','#160e25');document.documentElement.style.setProperty('--bg-2','#241a35');document.documentElement.style.setProperty('--accent','#ff88bd');document.documentElement.style.setProperty('--accent-2','#5de8df');}
   document.documentElement.dataset.accent = s.accent || 'blue';
   // "Liquid Glass" is the default look; "classic" is the flat one.
   document.documentElement.dataset.style = s.style || 'glass';

@@ -87,6 +87,7 @@ function transferAnim(fromId, toId) {
 function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { /* ignore */ }
+  if(s.appearanceRelease!=='vice-20261130'){s={...s,themeId:'vice-six',themeBase:'dark',appearanceRelease:'vice-20261130'};try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));}catch{}}
   return {
     theme: 'system', accent: 'blue', enterToSend: !isTouch(), notify: false,
     interfaceMode:'modern',density:'comfortable', style: 'glass', wallpaper: 'auto', textSize: 15.5, reduceMotion: false,
