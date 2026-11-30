@@ -1,0 +1,12 @@
+/* Keep the app mark rounded wherever it is presented inside Limochat. */
+img[src^="/icons/icon.svg"],
+img[src^="/icons/icon-192.png"],
+img[src^="/icons/icon-512.png"],
+img[src^="/icons/apple-touch-icon.png"] {
+  border-radius: 24%;
+  overflow: hidden;
+}
+.splash img {
+  border-radius: 24%;
+  box-shadow: 0 14px 38px #08031145;
+}
