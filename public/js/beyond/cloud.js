@@ -61,7 +61,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
  const sections=h('select',{'aria-label':'Cloud',onchange:e=>{section=e.target.value;folder=null;load();}},[['files','Мои файлы'],['recent','Недавние'],['favorite','Избранное'],['shared','Общие файлы'],['received','Полученные файлы'],['trash','Корзина']].map(([value,label])=>h('option',{value},t(label))));
  function message(text){if(!disposed)notice.textContent=t(text);}
  function error(e){message(e.code==='cloud_quota_unconfigured'?'Квота Cloud ещё не настроена владельцем.':e.status===413?'Файл слишком большой':'Не удалось сохранить. Попробуйте ещё раз.');}
- function drawToolbar(){toolbar.replaceChildren(sections,search,sort,type,button(gridMode?'Список':'Сетка',()=>{gridMode=!gridMode;draw();}),button('Загрузить файлы',()=>input.click(),{disabled:!status?.configured}),input,folderName,button('Создать папку',async()=>{if(!folderName.value.trim())return;try{await api.post(endpoint+'/folders',{name:folderName.value,parentId:folder});folderName.value='';await load();}catch(e){error(e);}}),button('Отправить в чат',()=>send([...selected]),{disabled:!selected.size}));}
+ function drawToolbar(){toolbar.replaceChildren(sections,search,sort,type,button(gridMode?'Список':'Сетка',()=>{gridMode=!gridMode;draw();}),button('Загрузить файлы',()=>input.click(),{disabled:!status?.configured}),input,button('Журнал доступа',showHistory),folderName,button('Создать папку',async()=>{if(!folderName.value.trim())return;try{await api.post(endpoint+'/folders',{name:folderName.value,parentId:folder});folderName.value='';await load();}catch(e){error(e);}}),button('Отправить в чат',()=>send([...selected]),{disabled:!selected.size}));}
  async function load(append=false){
    const turn=++epoch;if(!append){items=[];selected.clear();}message('Загрузка…');
    try{const query=new URLSearchParams({section,search:search.value,sort:sort.value,type:type.value,cursor:append&&next?next:0});if(folder)query.set('folder',folder);
@@ -105,6 +105,29 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
   else if(['application/pdf','text/plain'].includes(file.mime))content=h('iframe',{src:url,title:file.name,sandbox:'',referrerpolicy:'no-referrer',class:'beyond-preview'});
   else content=h('p',{},file.name+' · '+size(file.size));
   openModal({title:file.name,body:h('div',{class:'beyond-hub'},content,h('small',{},t('Не проверено антивирусом')),button('Скачать',()=>download(file))),translate:t});
+ }
+ async function showHistory(){
+  const body=h('div',{class:'beyond-hub','aria-live':'polite'});
+  let closed=false;
+  openModal({title:t('Журнал доступа'),body,translate:t,onClose:()=>{closed=true;}});
+  const actions={create:'Создать',update:'Сохранить',trash:'В корзину',restore:'Восстановить',purge:'Удалить навсегда',grant:'Предоставить доступ',revoke:'Отозвать',version:'Новая версия',restore_version:'Восстановить версию'};
+  const names=new Map(items.map(file=>[file.id,file.name]));
+  const dates=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
+  async function loadHistory(){
+   body.replaceChildren(h('p',{},t('Загрузка…')));
+   try{
+    const {items:entries}=await api.get(endpoint+'/audit');
+    if(closed)return;
+    const rows=entries.map(entry=>h('article',{class:'beyond-file'},
+     h('strong',{},t(actions[entry.action]||entry.action)),
+     h('span',{},names.get(entry.fileId)||entry.fileId),
+     h('small',{},dates.format(entry.createdAt)+' · '+t('Пользователь')+' #'+entry.actorId)));
+    body.replaceChildren(...(rows.length?rows:[h('p',{},t('Здесь пока пусто'))]));
+   }catch{
+    if(!closed)body.replaceChildren(button('Повторить',loadHistory));
+   }
+  }
+  await loadHistory();
  }
  async function grants(file){const body=h('div',{class:'beyond-hub'});openModal({title:t('Доступ')+' · '+file.name,body,translate:t});
   const user=h('input',{class:'input',type:'text',placeholder:'@username','aria-label':t('Пользователь')}),chat=h('select',{'aria-label':t('Чат')},h('option',{value:''},t('Чат')),getChats().map(c=>h('option',{value:c.id},c.title||c.peer?.name||String(c.id))));
