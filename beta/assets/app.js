@@ -40,12 +40,25 @@ function drawList(){
  if(!sorted.length)view.list.append(h('div',{class:'list-empty'},icon('search'),h('p',{},query?t("Чат не найден"):state.filter==='unread'?t("Всё прочитано"):state.filter==='pinned'?t("Важные чаты — здесь"):t("Ваши разговоры впереди")),h('small',{},query?t("Попробуйте другое имя или @юзернейм."):state.filter==='unread'?t("Новые сообщения появятся в этой вкладке."):state.filter==='pinned'?t("Закреплённые чаты появятся в этой вкладке."):t("Чаты, созданные в Limochat, появятся здесь."))));
  const unread=state.chats.reduce((n,c)=>n+c.unread,0);view.count.textContent=unread;view.count.hidden=!unread;
 }
+function chatPhoto(src){
+ const label=t('Фото из чата');
+ return h('a',{href:src,target:'_blank',rel:'noopener',onclick:event=>{
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  const opener=event.currentTarget;
+  const {dialog}=openModal({title:label,translate:t,
+   body:h('img',{src,alt:label,style:{display:'block','max-width':'100%','max-height':'65vh',margin:'auto'}}),
+   onClose:()=>opener.focus({preventScroll:true})
+  });
+  dialog.querySelector('.modal-header button')?.focus({preventScroll:true});
+ }},h('img',{class:'message-image',src,alt:label,loading:'lazy'}));
+}
 function messageNode(message){
  const mine=message.senderId===state.me.id;
  const body=h('div',{class:'message-content'});
  if(message.replyTo)body.append(h('button',{class:'reply-preview',type:'button',onclick:()=>{const node=[...view.messages.children].find(n=>n.dataset.messageId===String(message.replyTo.id));if(node)node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});else toast(t("Сообщение находится выше. Загрузите предыдущие сообщения."));}},h('b',{},message.replyTo.deleted?t("Сообщение удалено"):t("Ответ на сообщение")),h('span',{},message.replyTo.deleted?'':preview(message.replyTo))));
  if(message.extra?.story)body.append(storyQuote(message.extra.story,()=>showQuotedStory(message.extra.story),t));
- if(message.kind==='image'&&message.file)body.append(h('a',{href:message.file,target:'_blank',rel:'noopener'},h('img',{class:'message-image',src:message.file,alt:t("Фото из чата"),loading:'lazy'})));
+ if(message.kind==='image'&&message.file)body.append(chatPhoto(message.file));
  if(message.kind==='sticker'){
   const info=stickerInfo(message.text);
   if(info?.type==='svg')body.append(h('img',{class:'message-sticker',src:info.src,alt:info.label||t("Стикер"),loading:'lazy'}));
@@ -132,7 +145,7 @@ function drawInspector(){
  if(state.tab==='notes'){
   const key=state.current?.id||'home',note=h('textarea',{class:'note-input',placeholder:t("Идея, список дел или то, что важно не забыть…"),maxLength:6000,'aria-label':t("Личная заметка"),value:state.notes[key]||'',oninput:event=>{state.notes[key]=event.target.value;saveLocal('notes',state.notes);}});
   view.inspector.append(h('div',{class:'inspector-card'},h('h3',{},state.current?t("Заметка к чату"):t("Заметки")),h('p',{},t("Не отправляется собеседнику. Сохраняется на этом устройстве для вашего аккаунта.")),note));
-  if(state.current){const media=state.messages.filter(m=>m.kind==='image'&&m.file).slice(-6);view.inspector.append(h('div',{class:'inspector-card'},h('h3',{},t("Фото из открытой истории")),h('div',{class:'media-grid'},...media.map(m=>h('a',{href:m.file,target:'_blank',rel:'noopener'},h('img',{src:m.file,alt:t("Фото из чата"),loading:'lazy'})))),!media.length?h('p',{},t("Здесь появятся фотографии из загруженных сообщений.")):null));}
+  if(state.current){const media=state.messages.filter(m=>m.kind==='image'&&m.file).slice(-6);view.inspector.append(h('div',{class:'inspector-card'},h('h3',{},t("Фото из открытой истории")),h('div',{class:'media-grid'},...media.map(m=>chatPhoto(m.file))),!media.length?h('p',{},t("Здесь появятся фотографии из загруженных сообщений.")):null));}
  }else if(state.tab==='look'){
   const language=h('select',{'aria-label':t('Язык'),class:'beta-language',onchange:event=>{if(inCall()){event.target.value=getLanguage();toast(t('Завершите звонок перед сменой языка.'));return;}saveDraft();setLanguage(event.target.value);location.reload();}},...['ru','en'].map(code=>h('option',{value:code,selected:code===getLanguage()},code==='ru'?'Русский':'English')));
   view.inspector.append(h('label',{class:'setting-row'},t('Язык'),language));
