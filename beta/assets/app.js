@@ -121,7 +121,31 @@ async function openChat(chat){
   }
  }catch(error){if(turn===state.epoch)view.messages.replaceChildren(h('div',{class:'list-empty'},betaError(error)));}
 }
-async function older(){if(!state.current||!state.messages.length)return;const id=state.current.id,turn=state.epoch,first=state.messages[0].id;view.older.disabled=true;try{const result=await request('/chats/'+id+'/messages?before='+first);if(turn!==state.epoch)return;const previous=view.messages.scrollHeight;state.messages=[...result.messages,...state.messages];drawMessages();view.messages.scrollTop=view.messages.scrollHeight-previous;view.older.hidden=!result.hasMore;}catch(e){if(turn===state.epoch)toast(betaError(e));}finally{if(turn===state.epoch)view.older.disabled=false;}}
+async function older(){
+ if(!state.current||!state.messages.length||view.older.disabled)return;
+ const id=state.current.id,turn=state.epoch,first=state.messages[0].id;
+ view.older.disabled=true;
+ try{
+  const result=await request('/chats/'+id+'/messages?before='+first);
+  if(turn!==state.epoch)return;
+  const messages=view.messages;
+  const viewportTop=messages.getBoundingClientRect().top;
+  const anchor=[...messages.children].find(node=>node.getBoundingClientRect().bottom>viewportTop);
+  const anchorTop=anchor?.getBoundingClientRect().top;
+  const previousTop=messages.scrollTop,previousHeight=messages.scrollHeight;
+  const existing=new Set(state.messages.map(message=>message.id));
+  state.messages=[...result.messages.filter(message=>!existing.has(message.id)),...state.messages];
+  drawMessages();
+  if(anchor?.parentElement===messages){
+   messages.scrollTop+=anchor.getBoundingClientRect().top-anchorTop;
+  }else{
+   messages.scrollTop=previousTop+messages.scrollHeight-previousHeight;
+  }
+  view.older.hidden=!result.hasMore;
+  updateJump();
+ }catch(e){if(turn===state.epoch)toast(betaError(e));}
+ finally{if(turn===state.epoch)view.older.disabled=false;}
+}
 async function send(file=null){
  if(!state.current||state.sending||view.input.disabled)return;const text=view.input.value;if(!file&&!text.trim())return;if(text.length>4096)return toast(t("Сообщение слишком длинное."));
  state.sending=true;view.send.disabled=true;view.attach.disabled=true;const id=state.current.id,turn=state.epoch;
