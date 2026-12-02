@@ -35,7 +35,13 @@ export async function initBeyond({me,socket,addNavigation,openChat,openMessage,o
    if(enabled.cloud&&message.file)items.push({
     icon:'cloud',label:t('Сохранить в Limo Cloud'),
     onClick:async()=>{
-     try{await api.post('/beyond/cloud/import',{messageId:message.id});onNotice(t('Файл сохранён в Cloud'));}
+     try{
+      const {chooseFolder}=await import('./cloud.js');
+      await chooseFolder(async parentId=>{
+       await api.post('/beyond/cloud/import',{messageId:message.id,parentId});
+       onNotice(t('Файл сохранён в Cloud'));
+      });
+     }
      catch{onNotice(t('Не удалось сохранить. Попробуйте ещё раз.'));}
     }
    });
