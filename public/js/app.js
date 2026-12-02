@@ -3943,6 +3943,10 @@ function settingsModal(focusSection) {
       h('button', { class: 'set-row clickable', onclick: sessionsModal },
         h('div', { class: 'set-text' }, h('div', { class: 'row-main' }, 'Активные сеансы'), h('div', { class: 'row-sub' }, 'Где выполнен вход')), icon('devices'))),
     h('button', { class: 'btn btn-ghost btn-block', onclick: () => checkVersion({ manual: true }) }, 'Проверить обновления'),
+    section('chat', 'Поддержка',
+      h('a', { class: 'set-row clickable', href: 'mailto:limochat@hotmail.com' },
+        h('div', { class: 'set-text' }, h('div', { class: 'row-main' }, 'Написать в поддержку'),
+          h('div', { class: 'row-sub' }, 'limochat@hotmail.com')), icon('chat'))),
     h('div', { class: 'set-foot' }, `Limochat · ${clientVersion()}`));
   const modal=openModal({ title: focusSection || 'Настройки', className: 'modal-settings', body });
   if(focusSection){const target=[...body.querySelectorAll('.set-section')].find(section=>section.querySelector('.set-title')?.textContent.trim()===focusSection);if(target){for(const section of body.querySelectorAll('.set-section'))section.hidden=section!==target;}}
