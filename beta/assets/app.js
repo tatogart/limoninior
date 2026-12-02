@@ -60,13 +60,34 @@ function messageNode(message){
  const reactions=message.reactions?.length?h('div',{class:'message-reactions'},...message.reactions.map(r=>h('span',{},r.emoji+' '+r.count))):null;
  return h('article',{oncontextmenu:event=>{event.preventDefault();messageActions(message,event.clientX,event.clientY);},class:'message '+(mine?'mine':'theirs')+(message.kind==='system'?' system':''),dataset:{messageId:message.id}},body,reactions,h('div',{class:'message-meta'},timeHM(message.createdAt),mine?' ✓':''));
 }
-function drawMessages({bottom=false}={}){
- const previousIds=new Set([...view.messages.querySelectorAll('[data-message-id]')].map(node=>node.dataset.messageId));
+const renderedMessages=new WeakMap();
+function drawMessages({bottom=false,force=false}={}){
+ const previousNodes=new Map([...view.messages.querySelectorAll('[data-message-id]')].map(node=>[node.dataset.messageId,node]));
  const previousLast=view.messages.lastElementChild?.dataset.messageId;
- const animateNew=previousIds.size>0;
  const nearBottom=view.messages.scrollHeight-view.messages.scrollTop-view.messages.clientHeight<100;
  const oldTop=view.messages.scrollTop;
- view.messages.replaceChildren(...state.messages.map(message=>{const node=messageNode(message);if(animateNew&&!previousIds.has(String(message.id))&&Number(message.id)>Number(previousLast))node.classList.add('message-new');return node;}));
+ const retainedNodes=new Set();
+ const nodes=state.messages.map(message=>{
+  const id=String(message.id);
+  const previous=previousNodes.get(id);
+  const snapshot=JSON.stringify(message);
+  if(!force&&previous&&renderedMessages.get(previous)===snapshot){
+   retainedNodes.add(previous);
+   return previous;
+  }
+  const node=messageNode(message);
+  renderedMessages.set(node,snapshot);
+  if(previousNodes.size&&!previous&&Number(id)>Number(previousLast))node.classList.add('message-new');
+  return node;
+ });
+ for(const child of [...view.messages.children]){
+  if(!retainedNodes.has(child))child.remove();
+ }
+ let cursor=view.messages.firstElementChild;
+ for(const node of nodes){
+  if(node===cursor)cursor=cursor.nextElementSibling;
+  else view.messages.insertBefore(node,cursor);
+ }
  if(!state.messages.length){const copy=emptyChatCopy(state.current,t);view.messages.append(h('div',{class:'conversation-start'},icon('chat'),h('h2',{},copy.title),h('p',{},copy.text)));}
  if(bottom||nearBottom)view.messages.scrollTop=view.messages.scrollHeight;else view.messages.scrollTop=oldTop;
  updateMessageSearch();updateJump();
@@ -174,7 +195,7 @@ window.addEventListener('popstate',()=>handleBack());
 async function boot(){
  try{state.me=(await request('/me')).user;setAccountId(state.me.id);state.settings={...state.settings,...readLocal('settings',{})};state.notes=readLocal('notes',{});state.drafts=readLocal('drafts',{});state.chats=(await request('/chats')).chats;build();connectCalls();timer=setInterval(refresh,8000);
  const {initBeyond}=await import('/js/beyond/client.js');
- beyondClient=await initBeyond({me:state.me,socket,getChats:()=>state.chats,onNotice:toast,onRefresh:()=>drawMessages(),addNavigation:(open,label)=>{const button=navButton('hub','community',label,()=>open().catch(e=>toast(betaError(e))));view.rail.insertBefore(button,view.rail.querySelector('.rail-spacer'));},openChat:id=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===id);if(chat)openChat(chat);});},openMessage:(cid)=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===cid);if(chat)openChat(chat);});},onSearch:()=>afterHistory(palette)}).catch(()=>null);}catch(error){root.replaceChildren(h('div',{class:'fatal'},h('h2',{},t("Не удалось открыть бету")),h('p',{},betaError(error)),h('button',{onclick:()=>location.reload()},t("Повторить")),h('a',{href:'/?server=main'},t("Обычный Limochat"))));}
+ beyondClient=await initBeyond({me:state.me,socket,getChats:()=>state.chats,onNotice:toast,onRefresh:()=>drawMessages({force:true}),addNavigation:(open,label)=>{const button=navButton('hub','community',label,()=>open().catch(e=>toast(betaError(e))));view.rail.insertBefore(button,view.rail.querySelector('.rail-spacer'));},openChat:id=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===id);if(chat)openChat(chat);});},openMessage:(cid)=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===cid);if(chat)openChat(chat);});},onSearch:()=>afterHistory(palette)}).catch(()=>null);}catch(error){root.replaceChildren(h('div',{class:'fatal'},h('h2',{},t("Не удалось открыть бету")),h('p',{},betaError(error)),h('button',{onclick:()=>location.reload()},t("Повторить")),h('a',{href:'/?server=main'},t("Обычный Limochat"))));}
 }
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();palette();}if(event.key==='Escape'){closeMenu();if(closeTopModal())return;setFocus(false);if(view.emoji)view.emoji.hidden=true;}});
 window.addEventListener('beforeunload',saveDraft);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
