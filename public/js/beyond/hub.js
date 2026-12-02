@@ -17,6 +17,10 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
  let disposed=false,edit=false,dirty=false,timer,refreshTimer,layouts=[],current=null,prefs=null,defaults=null,conflict=null,saving=false,again=false;
  const controllers=new Set(),noteTimers=new Set(),key=storageKey(me.id);
  const subscriptions=[];
+ let refreshGeneration=0, preferenceWrites=0;
+ function activeLayout(){
+   return clone(layouts.find(layout=>layout.id===prefs.activeLayout)||layouts[0]||{id:'default',name:'Limo Hub',layout:defaults,version:0});
+ }
  const button=(label,fn,props={})=>h('button',{type:'button',class:'beyond-button',onclick:fn,...props},t(label));
  const modal=openModal({title:'Limo Hub',body:root,className:'shell-screen beyond-screen',translate:t,onClose:()=>{
    disposed=true;clearTimeout(timer);clearTimeout(refreshTimer);noteTimers.forEach(clearTimeout);controllers.forEach(c=>c.abort());
@@ -52,11 +56,27 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
  function offline(){announce('Нет соединения. Раскладка сохранена на устройстве.');}
  async function online(){if(dirty)await save();else refresh();}
  function external(event){if(event.key==='limoninior.account-change')exit();else if(event.key===key&&!dirty&&!saving)refresh();}
- async function refresh(){if(disposed)return;if(dirty||saving)return;try{const result=await get('/beyond/hub/layouts');layouts=result.layouts;const found=layouts.find(l=>l.id===current?.id);if(found){current=found;remember();}draw();}catch(e){error(e);}}
+ async function refresh(){
+   if(disposed||dirty||saving||preferenceWrites)return;
+   const generation=++refreshGeneration;
+   try{
+     const [result,remotePrefs]=await Promise.all([get('/beyond/hub/layouts'),get('/beyond/hub/preferences')]);
+     if(disposed||generation!==refreshGeneration||dirty||saving||preferenceWrites)return;
+     prefs=remotePrefs;layouts=result.layouts;defaults=result.defaults;
+     current=activeLayout();
+     remember();draw();
+   }catch(e){if(generation===refreshGeneration)error(e);}
+ }
  function queueRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!document.activeElement?.closest('.beyond-note'))refresh();},1000);}
  async function preferences(patch){
+   ++refreshGeneration;
+   preferenceWrites++;
    try{prefs=await api.put('/beyond/hub/preferences',{...prefs,...patch});announce('Сохранено');}
-   catch(e){error(e);prefs=await get('/beyond/hub/preferences').catch(()=>prefs);drawControls();}
+   catch(e){error(e);prefs=await get('/beyond/hub/preferences').catch(()=>prefs);}
+   finally{
+     preferenceWrites--;
+     if(!preferenceWrites)queueRefresh();
+   }
  }
  function drawControls(){
    const selector=h('select',{'aria-label':t('Название раскладки'),onchange:async event=>{if(dirty||saving){event.target.value=current.id;announce('Сохраняем…');await save();return;}current=clone(layouts.find(l=>l.id===event.target.value));remember();await preferences({activeLayout:current.id});draw();}},layouts.map(l=>h('option',{value:l.id,selected:l.id===current.id},l.name)));
@@ -71,7 +91,7 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    controls.append(title,button('Создать',async()=>{
      if(!title.value.trim()||dirty||saving)return;
      const next={id:crypto.randomUUID(),name:title.value.trim(),layout:clone(defaults),version:0};
-     try{const saved=await api.put('/beyond/hub/layouts/'+next.id,nextPayload(next));layouts.push(saved);current=saved;dirty=false;remember();draw();}catch(e){error(e);}
+     try{const saved=await api.put('/beyond/hub/layouts/'+next.id,nextPayload(next));layouts.push(saved);current=saved;dirty=false;remember();await preferences({activeLayout:saved.id});draw();}catch(e){error(e);}
    }),button('Восстановить раскладку',()=>{update(clone(defaults));draw();}),button('Удалить раскладку',async()=>{
      if(current.version===0||dirty||saving||!confirm(t('Удалить эту раскладку?')))return;
      try{if(prefs.activeLayout===current.id)await preferences({activeLayout:null});await api.del('/beyond/hub/layouts/'+current.id,{version:current.version});layouts=layouts.filter(l=>l.id!==current.id);current=clone(layouts[0]||{id:'default',name:'Limo Hub',layout:defaults,version:0});dirty=false;remember();draw();}catch(e){error(e);}
@@ -80,14 +100,24 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    controls.append(add,button('Добавить виджет',()=>{if(current.layout.widgets.length>=24)return;update({widgets:[...current.layout.widgets,{id:crypto.randomUUID(),type:add.value,width:1,height:1,settings:{}}]});draw();}));
  }
  function nextPayload(layout){return {name:layout.name,layout:layout.layout,version:layout.version};}
- function move(index,direction){const widgets=clone(current.layout.widgets),to=index+direction;if(to<0||to>=widgets.length)return;[widgets[index],widgets[to]]=[widgets[to],widgets[index]];update({widgets});draw();}
+ function move(index,direction){
+   const widgets=clone(current.layout.widgets),to=index+direction;
+   if(to<0||to>=widgets.length)return;
+   [widgets[index],widgets[to]]=[widgets[to],widgets[index]];
+   update({widgets});draw();
+   const card=grid.children[to];
+   const preferred=direction<0?'up':'down';
+   const control=card.querySelector('[data-move="'+preferred+'"]:not(:disabled)')
+     ||card.querySelector('[data-move]:not(:disabled)');
+   control?.focus();
+ }
  function resize(index,field,value){const next=clone(current.layout);next.widgets[index][field]=Number(value);update(next);draw();}
  function draw(){
    if(disposed||!current)return;controllers.forEach(c=>c.abort());drawControls();grid.replaceChildren();
    current.layout.widgets.forEach((w,index)=>{
      const body=h('div',{class:'beyond-widget-body',role:'status'},t('Загрузка…'));
      const card=h('section',{class:'beyond-widget',style:{'--widget-width':w.width,'--widget-height':w.height},dataset:{widgetId:w.id}},h('header',{},icon(WIDGETS[w.type].icon),h('h2',{},t(labels[w.type]))),body);
-     if(edit){const editBar=h('div',{class:'beyond-widget-edit'},button('Вверх',()=>move(index,-1),{disabled:index===0}),button('Вниз',()=>move(index,1),{disabled:index===current.layout.widgets.length-1}),button('Удалить',()=>{update({widgets:current.layout.widgets.filter(x=>x.id!==w.id)});draw();}));
+     if(edit){const editBar=h('div',{class:'beyond-widget-edit'},button('Вверх',()=>move(index,-1),{disabled:index===0,dataset:{move:'up'}}),button('Вниз',()=>move(index,1),{disabled:index===current.layout.widgets.length-1,dataset:{move:'down'}}),button('Удалить',()=>{update({widgets:current.layout.widgets.filter(x=>x.id!==w.id)});draw();}));
        for(const [field,label] of [['width','Ширина'],['height','Высота']])editBar.append(h('label',{},t(label),h('select',{onchange:e=>resize(index,field,e.target.value)},[1,2,3].map(n=>h('option',{value:n,selected:n===w[field]},String(n))))));
        if(w.type==='messages')editBar.append(h('select',{'aria-label':t('Режим'),onchange:e=>{const next=clone(current.layout);next.widgets[index].settings.mode=e.target.value;update(next);draw();}},[['recent','Последние'],['unread','Непрочитанные'],['pinned','Важные']].map(([id,label])=>h('option',{value:id,selected:(w.settings.mode||'recent')===id},t(label)))));
        card.append(editBar);const header=card.querySelector('header');header.draggable=true;header.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-limo-widget',w.id));
@@ -123,7 +153,7 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
  try{
    const [result,preferencesResult]=await Promise.all([get('/beyond/hub/layouts'),get('/beyond/hub/preferences')]);
    if(disposed)return modal;layouts=result.layouts;defaults=result.defaults;prefs=preferencesResult;
-   const local=cached(me.id);current=clone(layouts.find(l=>l.id===prefs.activeLayout)||layouts[0]||{id:'default',name:'Limo Hub',layout:defaults,version:0});
+   const local=cached(me.id);current=activeLayout();
    if(local?.dirty&&local.current){current=local.current;dirty=true;}
    draw();announce(dirty?'Сохраняем…':'Личные данные не кешируются');if(dirty)save();
  }catch(e){const local=cached(me.id);if(local?.current&&e.status===0){current=local.current;dirty=!!local.dirty;defaults={widgets:[]};prefs={startScreen:'chats',activeLayout:null,lastChatId:null,version:0};draw();offline();}else error(e);}
