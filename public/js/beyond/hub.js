@@ -100,14 +100,24 @@ export async function openHub({me,socket,onOpenChat,onOpenMessage,onSearch,capab
    controls.append(add,button('Добавить виджет',()=>{if(current.layout.widgets.length>=24)return;update({widgets:[...current.layout.widgets,{id:crypto.randomUUID(),type:add.value,width:1,height:1,settings:{}}]});draw();}));
  }
  function nextPayload(layout){return {name:layout.name,layout:layout.layout,version:layout.version};}
- function move(index,direction){const widgets=clone(current.layout.widgets),to=index+direction;if(to<0||to>=widgets.length)return;[widgets[index],widgets[to]]=[widgets[to],widgets[index]];update({widgets});draw();}
+ function move(index,direction){
+   const widgets=clone(current.layout.widgets),to=index+direction;
+   if(to<0||to>=widgets.length)return;
+   [widgets[index],widgets[to]]=[widgets[to],widgets[index]];
+   update({widgets});draw();
+   const card=grid.children[to];
+   const preferred=direction<0?'up':'down';
+   const control=card.querySelector('[data-move="'+preferred+'"]:not(:disabled)')
+     ||card.querySelector('[data-move]:not(:disabled)');
+   control?.focus();
+ }
  function resize(index,field,value){const next=clone(current.layout);next.widgets[index][field]=Number(value);update(next);draw();}
  function draw(){
    if(disposed||!current)return;controllers.forEach(c=>c.abort());drawControls();grid.replaceChildren();
    current.layout.widgets.forEach((w,index)=>{
      const body=h('div',{class:'beyond-widget-body',role:'status'},t('Загрузка…'));
      const card=h('section',{class:'beyond-widget',style:{'--widget-width':w.width,'--widget-height':w.height},dataset:{widgetId:w.id}},h('header',{},icon(WIDGETS[w.type].icon),h('h2',{},t(labels[w.type]))),body);
-     if(edit){const editBar=h('div',{class:'beyond-widget-edit'},button('Вверх',()=>move(index,-1),{disabled:index===0}),button('Вниз',()=>move(index,1),{disabled:index===current.layout.widgets.length-1}),button('Удалить',()=>{update({widgets:current.layout.widgets.filter(x=>x.id!==w.id)});draw();}));
+     if(edit){const editBar=h('div',{class:'beyond-widget-edit'},button('Вверх',()=>move(index,-1),{disabled:index===0,dataset:{move:'up'}}),button('Вниз',()=>move(index,1),{disabled:index===current.layout.widgets.length-1,dataset:{move:'down'}}),button('Удалить',()=>{update({widgets:current.layout.widgets.filter(x=>x.id!==w.id)});draw();}));
        for(const [field,label] of [['width','Ширина'],['height','Высота']])editBar.append(h('label',{},t(label),h('select',{onchange:e=>resize(index,field,e.target.value)},[1,2,3].map(n=>h('option',{value:n,selected:n===w[field]},String(n))))));
        if(w.type==='messages')editBar.append(h('select',{'aria-label':t('Режим'),onchange:e=>{const next=clone(current.layout);next.widgets[index].settings.mode=e.target.value;update(next);draw();}},[['recent','Последние'],['unread','Непрочитанные'],['pinned','Важные']].map(([id,label])=>h('option',{value:id,selected:(w.settings.mode||'recent')===id},t(label)))));
        card.append(editBar);const header=card.querySelector('header');header.draggable=true;header.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-limo-widget',w.id));
