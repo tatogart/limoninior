@@ -492,6 +492,14 @@ async function dossier(id) {
       h('div', { class: 'dos-list' }, ...(d.ips.length ? d.ips.map((x) => h('div', { class: 'dos-row' }, h('span', { class: 'mono' }, x.ip),
         h('div', { class: 'grow muted small' }, `${when(x.lastSeen)}${x.sharedWith ? ` · ещё ${x.sharedWith} акк. с этого IP` : ''}`),
         x.banned ? h('span', { class: 'pill danger' }, 'забанен') : null)) : [empty('Нет данных')])),
+      d.loginIps?.length ? h('div', { class: 'dos-sec' }, `IP из журнала входов (${d.loginIps.length})`) : null,
+      d.loginIps?.length ? h('div', { class: 'dos-list' }, ...d.loginIps.map((entry) => h('div', { class: 'dos-row' },
+        h('span', { class: 'mono' }, entry.ip), h('div', { class: 'grow muted small' }, when(entry.lastSeen)),
+        entry.banned ? h('span', { class: 'pill danger' }, 'забанен') : protectedUser || entry.protected ? null :
+          btn('Забанить IP', async () => {
+            const confirmed = await confirmDialog(`Забанить IP ${entry.ip}? Это адрес из старого входа. Сейчас им могут пользоваться другие устройства или аккаунты.`, { ok: 'Забанить IP', danger: true });
+            if (confirmed && await call(() => api.post('/admin/ip-bans', { ip: entry.ip }), 'IP забанен')) refresh();
+          }, 'btn-danger-ghost')))) : null,
       h('div', { class: 'dos-sec' }, 'Журнал'),
       h('div', { class: 'dos-list' }, ...(d.audit.length ? d.audit.map((a) => h('div', { class: `dos-row small ${ALARM.has(a.action) ? 'alarm' : ''}` }, h('span', { class: 'muted' }, when(a.at)), h('b', {}, ACTIONS[a.action] || a.action), h('span', { class: 'muted clip grow' }, details(a.details)))) : [empty('Пусто')]))),
   });
