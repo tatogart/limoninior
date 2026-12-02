@@ -5,6 +5,45 @@ import {loadBeyondStyles} from './hub.js';
 const endpoint='/beyond/cloud';
 const size=bytes=>new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format((bytes||0)/1048576)+' MB';
 const button=(label,action,attrs={})=>h('button',{type:'button',class:'beyond-button',onclick:action,...attrs},t(label));
+export async function chooseFolder(save){
+ loadBeyondStyles();
+ const status=h('p',{role:'status'});
+ const folders=h('div',{class:'beyond-toolbar'});
+ const body=h('div',{class:'beyond-hub'},status,folders);
+ let chosen=null,closed=false;
+ const dialog=openModal({title:t('Выберите папку'),body,translate:t,onClose:()=>{closed=true;}});
+ const root=button('Корень',()=>{chosen=null;draw();});
+ const confirm=button('Сохранить здесь',async()=>{
+  confirm.disabled=true;folders.inert=true;status.textContent=t('Сохраняем…');
+  try{await save(chosen);dialog.close();}
+  catch{if(!closed){status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');confirm.disabled=false;folders.inert=false;}}
+ });
+ body.prepend(root);
+ body.append(confirm);
+ async function draw(cursor=null){
+  root.disabled=true;confirm.disabled=true;folders.inert=true;status.textContent=t('Загрузка…');
+  if(cursor===null)folders.replaceChildren();
+  else folders.querySelector('[data-next]')?.remove();
+  try{
+   const query=new URLSearchParams({section:'files'});
+   if(chosen)query.set('folder',chosen);
+   if(cursor!==null)query.set('cursor',cursor);
+   const result=await api.get(endpoint+'/files?'+query);
+   if(closed)return;
+   status.textContent=result.breadcrumbs.map(folder=>folder.name).join(' / ')||t('Корень');
+   folders.append(...result.items.filter(file=>file.kind==='folder').map(file=>button(file.name,()=>{chosen=file.id;draw();})));
+   if(result.next)folders.append(button('Ещё',()=>draw(result.next),{dataset:{next:'true'}}));
+   confirm.disabled=false;
+  }catch{
+   if(closed)return;
+   status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');
+   folders.append(button('Повторить',event=>{event.currentTarget.remove();draw(cursor);}));
+  }finally{if(!closed){root.disabled=false;folders.inert=false;}}
+ }
+ await draw();
+ return dialog;
+}
+
 export async function openCloud({me,getChats=()=>[],onSourceMessage}){
  loadBeyondStyles();
  let folder=null,section='files',items=[],next=null,epoch=0,disposed=false,gridMode=false,status,searchTimer,refreshTimer,activeUpload=null;
@@ -66,9 +105,6 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
   else if(['application/pdf','text/plain'].includes(file.mime))content=h('iframe',{src:url,title:file.name,sandbox:'',referrerpolicy:'no-referrer',class:'beyond-preview'});
   else content=h('p',{},file.name+' · '+size(file.size));
   openModal({title:file.name,body:h('div',{class:'beyond-hub'},content,h('small',{},t('Не проверено антивирусом')),button('Скачать',()=>download(file))),translate:t});
- }
- async function chooseFolder(callback){let chosen=null;const body=h('div',{class:'beyond-hub'});const dialog=openModal({title:t('Выберите папку'),body,translate:t});
-  async function drawFolders(){try{const result=await api.get(endpoint+'/files?'+new URLSearchParams(chosen?{folder:chosen}:{}));body.replaceChildren(button('Корень',()=>{chosen=null;drawFolders();}),...result.items.filter(f=>f.kind==='folder').map(f=>button(f.name,()=>{chosen=f.id;drawFolders();})),button('Сохранить здесь',async()=>{try{await callback(chosen);dialog.close();}catch(e){error(e);}}));}catch(e){error(e);}}await drawFolders();
  }
  async function grants(file){const body=h('div',{class:'beyond-hub'});openModal({title:t('Доступ')+' · '+file.name,body,translate:t});
   const user=h('input',{class:'input',type:'text',placeholder:'@username','aria-label':t('Пользователь')}),chat=h('select',{'aria-label':t('Чат')},h('option',{value:''},t('Чат')),getChats().map(c=>h('option',{value:c.id},c.title||c.peer?.name||String(c.id))));
