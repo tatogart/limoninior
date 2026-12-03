@@ -1,5 +1,5 @@
 // Limochat service worker: app-shell caching + notification clicks.
-const VERSION = 'v42-vice';
+const VERSION = 'v43-connection';
 const SHELL = `shell-${VERSION}`;
 const ASSETS = [
   '/', '/css/app.css', '/js/app.js', '/js/gift-art.js', '/js/postcards.js', '/js/collectibles.js', '/js/moderator.js', '/js/family.js', '/js/workspace.js', '/js/workspace-model.js', '/js/drafts.js', '/js/surprises.js', '/js/surprise-shared.js', '/js/catch.js', '/js/admin-entry.js', '/js/client-build.js', '/js/client-update.js', '/js/ui.js', '/js/api.js', '/js/theme.js', '/js/calls.js', '/js/catalog.js', '/js/emoji.js', '/js/sounds.js', '/js/stories.js', '/js/groupcall.js', '/js/stickerpacks.js', '/js/botsui.js', '/js/communities.js', '/js/extras.js', '/js/games.js', '/js/rewards.js', '/js/themes.js', '/js/theme-effects.js', '/js/profilex.js', '/js/circles.js', '/js/botbuilder.js', '/js/duels.js', '/js/anon.js', '/js/custom.js',
@@ -33,9 +33,17 @@ self.addEventListener('fetch', (e) => {
           const copy = res.clone();
           caches.open(SHELL).then((c) => c.put(req, copy));
         }
-        return res.ok || req.mode !== 'navigate' ? res : caches.match('/').then((r) => r || res);
+        return res;
       })
-      .catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('/') : Response.error())),
+      .catch(async () => {
+        const cached = req.mode === 'navigate' ? await caches.match('/') : await caches.match(req);
+        if (cached) return cached;
+        if (req.mode !== 'navigate') return Response.error();
+        return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Limochat недоступен</title><h1>Не удалось подключиться к Limochat</h1><p>Проверьте интернет или попробуйте другую сеть, затем обновите страницу.</p></html>`, {
+          status: 503,
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
+      }),
   );
 });
 
