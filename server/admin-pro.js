@@ -8,7 +8,8 @@ import { config } from './config.js';
 import { db, q, now, audit } from './db.js';
 import { isAdminUser } from './auth.js';
 import { isOnline, onlineCount, socketCount, disconnectUser, emitToUsers } from './realtime.js';
-import { userIps } from './ipban.js';
+import { isIP } from 'node:net';
+import { isIpBanned, normIp, userIps } from './ipban.js';
 import { ensurePrivateChat, postMessage, deleteChat, officialUser, activePlan, removeMessage, OFFICIAL_SUB } from './api.js';
 import { platform, setPlatform, REASONS, FEATURES } from './moderation.js';
 import { roomsStats } from './groupcalls.js';
@@ -33,7 +34,7 @@ function series(rows, days) {
 
 const userBrief = (u) => (u ? { id: u.id, name: u.name, username: u.username, avatar: media(u.avatar), verified: !!u.verified,scam:!!u.scam,scamReason:u.scam_reason||null, online: isOnline(u.id) } : null);
 
-export function registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notifyOwner }) {
+export function registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notifyOwner, protectedIps }) {
   const one = (sql, ...a) => q(sql).get(...a).n;
   const log = (req, action, details) => audit(req.user.id, req.ip, action, details);
 
@@ -127,6 +128,18 @@ export function registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notif
     const t = now();
     const sessions = q('SELECT * FROM sessions WHERE user_id = ? ORDER BY last_used DESC LIMIT 30').all(u.id)
       .map((s) => ({ id: s.id, ip: s.ip, createdAt: s.created_at, lastUsed: s.last_used, ...deviceInfo(s.user_agent) }));
+    const ips = userIps(u.id);
+    const knownIps = new Set(ips.map(entry => entry.ip));
+    const protectedAddresses = protectedIps(req);
+    const loginIps = [];
+    const logins = q("SELECT ip, at FROM audit_log WHERE user_id = ? AND action = 'login' ORDER BY id DESC LIMIT 100").all(u.id);
+    for (const login of logins) {
+      const ip = normIp(login.ip);
+      if (!isIP(ip) || knownIps.has(ip)) continue;
+      knownIps.add(ip);
+      loginIps.push({ ip, lastSeen: login.at, banned: isIpBanned(ip), protected: protectedAddresses.has(ip) });
+      if (loginIps.length === 30) break;
+    }
     const plan = activePlan(u);
     res.json({
       user: {
@@ -150,7 +163,8 @@ export function registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notif
       },
       activity: series(q(`SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS d, COUNT(*) AS n FROM messages WHERE sender_id = ? AND created_at > ? GROUP BY d`).all(u.id, t - 14 * DAY), 14),
       sessions,
-      ips: userIps(u.id).slice(0, 30),
+      ips: ips.slice(0, 30),
+      loginIps,
       audit: q('SELECT id, at, action, ip, details FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 40').all(u.id),
     });
   });
