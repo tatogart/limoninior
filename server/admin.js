@@ -336,7 +336,7 @@ admin.get('/channels', (req, res) => {
                   ORDER BY (c.verify_requested > 0 AND c.verified = 0) DESC, c.verify_requested DESC, subs DESC LIMIT 100`).all(search, like, like);
   res.json({
     channels: rows.map((c) => ({
-      id: c.id, title: c.title, username: c.username, description: c.description, verified: !!c.verified,scam:!!c.scam,scamReason:c.scam_reason||null,
+      id: c.id, title: c.title, username: c.username, description: c.description, verified: !!c.verified,checkmarkLevel:c.checkmark_level||0,scam:!!c.scam,scamReason:c.scam_reason||null,
       verifyRequested: c.verify_requested && !c.verified ? c.verify_requested : 0, subscribers: c.subs, posts: c.posts,
       owner: c.owner_username ? `@${c.owner_username}` : c.owner_name || '—', createdAt: c.created_at,communityId:c.community_id||null,communityTitle:c.community_title||null,
       avatar: c.avatar ? `/media/${c.avatar}` : null,
@@ -379,10 +379,18 @@ admin.post('/channels/:id/verify', (req, res) => {
   const c = anyChannel(req, res);
   if (!c) return;
   const v = req.body?.verified ? 1 : 0;
-  q('UPDATE chats SET verified = ?, verify_requested = 0 WHERE id = ?').run(v, c.id);
-  audit(req.user.id, req.ip, v ? 'admin_channel_verify' : 'admin_channel_unverify', { chatId: c.id, username: c.username });
+  const current = c.checkmark_level;
+  const level = req.body?.level;
+  if (level !== undefined && (!v || level !== current + 1 || level > CHECKMARK_LEVELS.length)) {
+    return res.status(409).json({ error: 'checkmark_unavailable' });
+  }
+  const nextLevel = v ? (level ?? current) : 0;
+  const updated = q('UPDATE chats SET verified = ?, checkmark_level = ?, verify_requested = 0 WHERE id = ? AND checkmark_level = ?')
+    .run(v, nextLevel, c.id, current);
+  if (!updated.changes) return res.status(409).json({ error: 'checkmark_unavailable' });
+  audit(req.user.id, req.ip, v ? 'admin_channel_verify' : 'admin_channel_unverify', { chatId: c.id, username: c.username, level: nextLevel });
   pushChat(c.id);
-  if (v && c.owner_id) notifyOwner(c.owner_id, `✅ Ваш канал «${c.title}» прошёл верификацию и получил галочку!`);
+  if (v && !c.verified && c.owner_id) notifyOwner(c.owner_id, `✅ Ваш канал «${c.title}» прошёл верификацию и получил галочку!`);
   res.json({ ok: true });
 });
 
