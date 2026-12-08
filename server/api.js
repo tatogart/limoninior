@@ -1,4 +1,3 @@
-import { checkmarkProgress } from '../public/js/checkmark.js';
 import { registerBeyond } from './beyond/routes.js';
 import {registerBigUpdate,pollView,communityLabels} from './big-update.js';
 import {betaGrant} from './beta.js';
@@ -95,7 +94,7 @@ export function publicUser(u) {
     profileColor: u.profile_color || null,
     createdAt: u.created_at,
     verified: !!u.verified,
-    tapCheckLevel: u.tap_check_level || 0,
+    checkmarkLevel: u.tap_check_level || 0,
     scam:!!u.scam,scamReason:u.scam_reason||null,
     role: u.shown_role || null,
     profileBadge:selectedProfileBadge(u.id),
@@ -513,19 +512,6 @@ registerMultiAccounts(api,{meUser,disconnectSession});
 
 api.get('/me', requireAuth, (req, res) => res.json({ user: meUser(req.user) }));
 
-api.get('/me/tap-checkmark', requireAuth, (req, res) => {
-  res.json(checkmarkProgress(req.user, now()));
-});
-
-api.post('/me/tap-checkmark', requireAuth, (req, res) => {
-  const progress = checkmarkProgress(req.user, now());
-  if (!progress.canUpgrade || req.body?.level !== progress.level) return bad(res, 'checkmark_unavailable', 409);
-  const updated = q('UPDATE users SET tap_check_level = ? WHERE id = ? AND tap_check_level = ?')
-    .run(progress.level + 1, req.user.id, progress.level);
-  if (!updated.changes) return bad(res, 'checkmark_unavailable', 409);
-  pushMe(req.user.id);
-  res.json(checkmarkProgress({...req.user, tap_check_level:progress.level + 1}, now()));
-});
 
 const checkLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
 // Works signed-out too (registration form).
