@@ -126,12 +126,18 @@ const ICONS = {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Verified "галочка" badge. */
-export function badge() {
+export function badge(level) {
+  const tier = CHECKMARK_LEVELS[level - 1];
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('class', 'verified');
-  svg.setAttribute('aria-label', 'Подтверждённый аккаунт');
+  const label = tier ? tier.name + ' галочка' : 'Подтверждённый аккаунт';
+  svg.setAttribute('aria-label', label);
+  if (tier) svg.style.color = tier.color;
   svg.innerHTML = '<path d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12l1.9-2.4-.3-3 2.8-1.1L6.6 2.7l3 .3z" fill="currentColor"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  const title = document.createElementNS(SVG_NS, 'title');
+  title.textContent = label;
+  svg.prepend(title);
   return svg;
 }
 
@@ -144,7 +150,7 @@ export function supporterTag(user, cls = '') {
   return user?.supporter ? h('span', { class: `role-tag supporter-tag ${cls}`, style: { '--rc': '#d99a24' }, title: 'Спасибо за поддержку развития Limochat' }, 'Поддержал проект') : null;
 }
 export const scamBadge=user=>user?.scam?h('span',{class:'scam-badge',title:user.scamReason||'Администрация пометила этот аккаунт как SCAM'},'SCAM'):null;
-export const trustBadge=user=>scamBadge(user)||(user?.verified?badge():null);
+export const trustBadge=user=>scamBadge(user)||(user?.verified?badge(user.checkmarkLevel):null);
 export function profileBadge(user){
  const r=user?.profileBadge;if(!r)return null;
  return h('span',{class:'name-profile-badge',role:'img','aria-label':'Бейдж: '+r.name,title:r.name,style:{'--badge-color':r.color||'var(--accent)'}},r.icon?icon(r.icon):r.emoji);
@@ -155,13 +161,7 @@ export function nameWithBadge(name, user) {
   if(user?.scam)out.push(scamBadge(user));
   if(user?.collectible){const c=user.collectible,art=c.art||({'lemon-crystal':'diamond','moon-lemon':'moon','golden-orbit':'planet'}[c.collection]||'gift'),hue=COLLECTIBLE_TRAITS.color.find(x=>x.id===c.traits?.color?.id)?.hue||0;out.push(h('span',{class:'collectible-mark',title:c.name+' #'+c.id,dataset:{backdrop:c.traits?.backdrop?.id||c.backdrop||'aurora'}},h('img',{class:'collectible-mark-picture',src:(art==='mell-chick'?'/gifts/mell-chick.svg':c.image)||'/gifts/'+art+'.svg',alt:c.name,width:24,height:24,style:{filter:'hue-rotate('+hue+'deg)'}})));}
   if (user?.supporter) out.push(supporterBadge(user));
-  if (user?.verified && !user?.scam) out.push(badge());
-  const checkmark = CHECKMARK_LEVELS[user?.tapCheckLevel - 1];
-  if (checkmark && !user?.scam) {
-    const label='Тапагалочка: '+checkmark.name;
-    out.push(h('span',{class:'name-profile-badge',role:'img','aria-label':label,title:label,
-      style:{'--badge-color':checkmark.color}},'✓'));
-  }
+  if (user?.verified && !user?.scam) out.push(badge(user.checkmarkLevel));
   if (user?.sub && SUB_EMOJI[user.sub]) out.push(h('span', { class: `sub-badge sub-${user.sub}`, title: `Limochat ${user.sub[0].toUpperCase()}${user.sub.slice(1)}` }, SUB_EMOJI[user.sub]));
   if (user?.px?.emoji) out.push(h('span', { class: 'emoji-status', title: user.px.mood || 'Эмодзи-статус' }, user.px.emoji));
   const b = user?.px?.bday, d = new Date();
