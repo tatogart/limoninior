@@ -178,6 +178,7 @@ export function channelPublic(c) {
     username: c.username,
     description: c.description,
     verified: !!c.verified,
+    checkmarkLevel: c.checkmark_level || 0,
     scam:!!c.scam,scamReason:c.scam_reason||null,
     isPrivate: !c.username,
     membersCount: q('SELECT COUNT(*) AS n FROM chat_members WHERE chat_id = ?').get(c.id).n,
