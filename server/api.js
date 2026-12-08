@@ -94,6 +94,7 @@ export function publicUser(u) {
     profileColor: u.profile_color || null,
     createdAt: u.created_at,
     verified: !!u.verified,
+    checkmarkLevel: u.tap_check_level || 0,
     scam:!!u.scam,scamReason:u.scam_reason||null,
     role: u.shown_role || null,
     profileBadge:selectedProfileBadge(u.id),
@@ -510,6 +511,7 @@ registerMultiAccounts(api,{meUser,disconnectSession});
 // ---------- profile ----------
 
 api.get('/me', requireAuth, (req, res) => res.json({ user: meUser(req.user) }));
+
 
 const checkLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
 // Works signed-out too (registration form).

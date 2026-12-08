@@ -1,3 +1,4 @@
+import { CHECKMARK_LEVELS } from './checkmark.js';
 import {betaAdmin} from './beta-admin.js';
 import {teamApplications} from './team-admin.js';
 import {markScam,transferInventory} from './admin-gifts-scam.js';
@@ -445,7 +446,14 @@ async function dossier(id) {
     const r = await call(() => api.post(`/admin/users/${id}/purge`, { hours }));
     if (r) { toast(`Удалено сообщений: ${r.removed}`); refresh(); }
   };
+  const level = u.checkmarkLevel || 0;
+  const nextCheckmark = CHECKMARK_LEVELS[level];
   const actions = h('div', { class: 'dos-actions' },
+    nextCheckmark ? btn('Выдать: ' + nextCheckmark.name + ' галочка', async () => {
+      if (await confirmDialog('Выдать следующий уровень галочки для ' + u.name + '?', { ok: 'Выдать' })) {
+        await post('verify', { verified: true, level: level + 1 }, 'Галочка выдана');
+      }
+    }) : null,
     protectedUser ? null : btn('Доступ модератора',async()=>{const state=await api.get('/admin/users/'+id+'/moderator');if(await confirmDialog(state.enabled?'Закрыть доступ модератора?':'Выдать доступ к репортам, публичным профилям и заявкам на галочки?',{ok:state.enabled?'Закрыть':'Выдать'}))await post('moderator',{enabled:!state.enabled},'Доступ обновлён');}),
     btn('Коллекционный подарок',()=>grantCollectible(u.id).catch(handle)),
     btn('Передать подарок',()=>transferInventory(u.id).catch(handle)),

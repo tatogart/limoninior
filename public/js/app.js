@@ -1658,7 +1658,7 @@ function renderMessages({ stick = false, keepOffset = false } = {}) {
     used.add(key);
     const sender = S.users.get(m.senderId);
     const read = m.senderId === S.me.id && typeof m.id === 'number' && m.id <= c.peerReadId;
-    const sig = [m.editedAt, m.text, first, last, read, m.pending, m.views, m.comments, m.paidLemons, m.myReaction, JSON.stringify(m.reactions || []), sender?.name, sender?.avatar, sender?.role, sender?.profileBadge?.id, sender?.verified, sender?.scam, sender?.scamReason, sender?.px?.emoji, sender?.px?.nameColor, sender?.px?.frame, nickname(m.senderId),
+    const sig = [m.editedAt, m.text, first, last, read, m.pending, m.views, m.comments, m.paidLemons, m.myReaction, JSON.stringify(m.reactions || []), sender?.name, sender?.avatar, sender?.role, sender?.profileBadge?.id, sender?.verified, sender?.checkmarkLevel, sender?.scam, sender?.scamReason, sender?.px?.emoji, sender?.px?.nameColor, sender?.px?.frame, nickname(m.senderId),
       m.replyTo?.id, m.replyTo && userName(m.replyTo.senderId),
       m.kind === 'gcall' ? `${m.extra?.status}:${m.extra?.duration}:${c.groupCall?.roomId === m.extra?.roomId}` : '',
       ['wheel', 'capsule', 'streak_offer', 'dice', 'theme', 'duel'].includes(m.kind) ? JSON.stringify(m.extra) : ''].join('|');

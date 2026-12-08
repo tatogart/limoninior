@@ -1,3 +1,4 @@
+import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
 import { registerDevAdmin } from './beyond/dev-admin.js';
 import { platform } from './moderation.js';
 import {serializeCommunity} from './communities.js';
@@ -259,8 +260,17 @@ admin.post('/users/:id/verify', (req, res) => {
   const u = anyUser(req, res);
   if (!u) return;
   const v = req.body?.verified ? 1 : 0;
-  q('UPDATE users SET verified = ? WHERE id = ?').run(v, u.id);
-  audit(req.user.id, req.ip, v ? 'admin_verify' : 'admin_unverify', { userId: u.id, username: u.username });
+  const currentLevel = Number(u.tap_check_level) || 0;
+  const level = req.body?.level;
+  if (level !== undefined && (!v || level !== currentLevel + 1 || level > CHECKMARK_LEVELS.length)) {
+    return res.status(409).json({ error: 'checkmark_unavailable' });
+  }
+  const nextLevel = v ? (level ?? currentLevel) : 0;
+  const updated = q('UPDATE users SET verified = ?, tap_check_level = ? WHERE id = ? AND tap_check_level = ?')
+    .run(v, nextLevel, u.id, currentLevel);
+  if (!updated.changes) return res.status(409).json({ error: 'checkmark_unavailable' });
+  audit(req.user.id, req.ip, v ? 'admin_verify' : 'admin_unverify', { userId: u.id, username: u.username, level: nextLevel });
+  broadcastProfile({...u, verified:v, tap_check_level:nextLevel});
   pushMe(u.id);
   res.json({ ok: true });
 });
