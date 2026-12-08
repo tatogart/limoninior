@@ -1,3 +1,4 @@
+import { CHECKMARK_LEVELS } from './checkmark.js';
 import {TRAITS as COLLECTIBLE_TRAITS} from './collectible-traits.js';
 // Small DOM toolkit. All user content goes through textContent — never innerHTML.
 
@@ -155,6 +156,12 @@ export function nameWithBadge(name, user) {
   if(user?.collectible){const c=user.collectible,art=c.art||({'lemon-crystal':'diamond','moon-lemon':'moon','golden-orbit':'planet'}[c.collection]||'gift'),hue=COLLECTIBLE_TRAITS.color.find(x=>x.id===c.traits?.color?.id)?.hue||0;out.push(h('span',{class:'collectible-mark',title:c.name+' #'+c.id,dataset:{backdrop:c.traits?.backdrop?.id||c.backdrop||'aurora'}},h('img',{class:'collectible-mark-picture',src:(art==='mell-chick'?'/gifts/mell-chick.svg':c.image)||'/gifts/'+art+'.svg',alt:c.name,width:24,height:24,style:{filter:'hue-rotate('+hue+'deg)'}})));}
   if (user?.supporter) out.push(supporterBadge(user));
   if (user?.verified && !user?.scam) out.push(badge());
+  const checkmark = CHECKMARK_LEVELS[user?.tapCheckLevel - 1];
+  if (checkmark && !user?.scam) {
+    const label='Тапагалочка: '+checkmark.name;
+    out.push(h('span',{class:'name-profile-badge',role:'img','aria-label':label,title:label,
+      style:{'--badge-color':checkmark.color}},'✓'));
+  }
   if (user?.sub && SUB_EMOJI[user.sub]) out.push(h('span', { class: `sub-badge sub-${user.sub}`, title: `Limochat ${user.sub[0].toUpperCase()}${user.sub.slice(1)}` }, SUB_EMOJI[user.sub]));
   if (user?.px?.emoji) out.push(h('span', { class: 'emoji-status', title: user.px.mood || 'Эмодзи-статус' }, user.px.emoji));
   const b = user?.px?.bday, d = new Date();
