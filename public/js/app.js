@@ -3402,7 +3402,7 @@ async function channelInfoModal(c) {
   let verifyBlock = null;
   if (owner) {
     verifyBlock = ch.verified
-      ? h('div', { class: 'verify-box ok' }, badge(), h('div', {}, h('b', {}, 'Канал верифицирован'), h('div', { class: 'small' }, 'Галочка видна всем подписчикам и в поиске')))
+      ? h('div', { class: 'verify-box ok' }, badge(c.checkmarkLevel), h('div', {}, h('b', {}, 'Канал верифицирован'), h('div', { class: 'small' }, 'Галочка видна всем подписчикам и в поиске')))
       : c.verifyRequested
         ? h('div', { class: 'verify-box wait' }, icon('shield'), h('div', {}, h('b', {}, 'Заявка на верификацию отправлена'), h('div', { class: 'small' }, 'Администрация рассмотрит её и пришлёт ответ в чат Limochat')))
         : h('button', { class: 'verify-box', onclick: () => requestVerification(c) }, icon('shield'),
