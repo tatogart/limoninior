@@ -1,3 +1,4 @@
+import { CHECKMARK_LEVELS } from './checkmark.js';
 import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
 import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
 import {profileGiftsGrid} from './profile-gifts.js';
@@ -3599,6 +3600,39 @@ function profileHero(u, { avatarNode, status, onClose, extra } = {}) {
     status ? h('div', { class: `pf-status ${u.online ? 'online' : ''}` }, status) : null);
 }
 
+async function openTapCheckmark() {
+  const body=h('div',{class:'stack'});
+  const notice=h('p',{role:'status'});
+  const stages=h('ol');
+  let progress;
+  const upgrade=h('button',{class:'btn btn-primary',type:'button',disabled:true,onclick:async()=>{
+    upgrade.disabled=true;
+    try{
+      progress=await api.post('/me/tap-checkmark',{level:progress.level});
+      draw();
+    }catch{
+      await load();
+      notice.append(' Не удалось улучшить галочку. Попробуй ещё раз.');
+    }
+  }},'Улучшить галочку');
+  function draw(){
+    stages.replaceChildren(...CHECKMARK_LEVELS.map((stage,index)=>h('li',{},
+      stage.name+' · '+(index<progress.level?'получена':stage.days+' дн. с регистрации'))));
+    notice.textContent='Дней с регистрации: '+progress.accountDays;
+    upgrade.hidden=progress.level===CHECKMARK_LEVELS.length;
+    upgrade.disabled=!progress.canUpgrade;
+    upgrade.textContent=progress.level?'Улучшить галочку':'Получить деревянную галочку';
+  }
+  async function load(){
+    notice.textContent='Загрузка…';
+    try{progress=await api.get('/me/tap-checkmark');draw();}
+    catch{notice.replaceChildren('Не удалось загрузить прогресс. ',h('button',{type:'button',class:'btn btn-ghost',onclick:load},'Повторить'));}
+  }
+  body.append(notice,stages,upgrade);
+  openModal({title:'Челлендж «Тапагалочка»',body});
+  await load();
+}
+
 async function openUserProfile(id, ownPreview=false) {
   if (!id) return;
   if (id === S.me.id && !ownPreview) return ownProfilePreview();
@@ -3629,7 +3663,7 @@ async function openUserProfile(id, ownPreview=false) {
         status: u.official ? 'официальный аккаунт' : lastSeenText(u),
         extra: h('button', { class: 'pf-glass-btn', 'aria-label': 'Поделиться', onclick: () => shareLink(link, u.name) }, icon('share')),
       }),
-      ownPreview ? h('div',{class:'pf-actions pf-own-actions'},action('image','Фото',()=>{closeTopModal();afterHistory(editProfileModal);}),action('edit','Изменить',()=>{closeTopModal();afterHistory(editProfileModal);}),action('settings','Настройки',()=>navigateRoot('settings'))):h('div', { class: 'pf-actions' },
+      ownPreview ? h('div',{class:'pf-actions pf-own-actions'},action('check','Тапагалочка',openTapCheckmark),action('image','Фото',()=>{closeTopModal();afterHistory(editProfileModal);}),action('edit','Изменить',()=>{closeTopModal();afterHistory(editProfileModal);}),action('settings','Настройки',()=>navigateRoot('settings'))):h('div', { class: 'pf-actions' },
         action('chat', 'Написать', () => { closeTopModal(); startPrivate(u.id); }, 'primary'),
         !u.official && !u.bot && chat ? action('phone', 'Звонок', () => { closeTopModal(); startCall(chat, u, false); }) : null,
         !u.official && !u.bot && chat ? action('video', 'Видео', () => { closeTopModal(); startCall(chat, u, true); }) : null,
