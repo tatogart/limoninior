@@ -527,6 +527,22 @@ api.get('/username-check', checkLimiter, (req, res) => {
   res.json({ ok: !taken, reason: taken ? 'taken' : null });
 });
 
+api.get('/me/year-recap', requireAuth, (req, res) => {
+  const offset = 3 * 3600_000;
+  const time = now();
+  const year = new Date(time + offset).getUTCFullYear();
+  const start = Date.UTC(year, 0, 1) - offset;
+  const end = Math.min(time + 1, Date.UTC(year + 1, 0, 1) - offset);
+  const stats = q(`SELECT COUNT(*) AS messages, COUNT(DISTINCT chat_id) AS chats,
+    COUNT(DISTINCT date((created_at + ?) / 1000, 'unixepoch')) AS days,
+    COUNT(CASE WHEN kind = 'image' THEN 1 END) AS photos,
+    COUNT(CASE WHEN kind = 'voice' THEN 1 END) AS voice
+    FROM messages WHERE sender_id = ? AND created_at >= ? AND created_at < ?
+    AND kind NOT IN ('system', 'gcall')`).get(offset, req.user.id, start, end);
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ year, ...stats });
+});
+
 api.patch('/me', requireAuth, (req, res) => {
   const b = req.body || {};
   const name = b.name !== undefined ? clean(b.name, 64) : req.user.name;
