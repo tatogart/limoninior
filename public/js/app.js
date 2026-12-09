@@ -4487,36 +4487,55 @@ boot();
 
 async function openYearRecap() {
   const body = h('div', {class:'stack'}, h('p', {role:'status'}, 'Собираем итоги…'));
-  openModal({title:'Мой год в Limochat', body});
+  openModal({title:'Мой год в Limochat', className:'shell-screen', body});
   let data;
   try { data = await api.get('/me/year-recap'); }
   catch {
     body.replaceChildren(h('p', {role:'status'}, 'Не удалось загрузить итоги. Попробуй позже.'));
     return;
   }
+  const format = value => new Intl.NumberFormat('ru').format(value);
+  const styles = {voice:'Любитель голосовых',visual:'Визуальный рассказчик',detailed:'Подробный рассказчик',concise:'Мастер коротких сообщений'};
+  const top = data.top;
   const slides = [
-    ['Сообщения', data.messages, 'Сообщений отправлено', '#4734a5'],
-    ['Переписки', data.chats, 'Чатов, в которые ты писал', '#12585c'],
-    ['Активность', data.days, 'Дней с сообщениями', '#873661'],
-    ['Фото', data.photos, 'Фотографий отправлено', '#75421a'],
-    ['Голосовые', data.voice, 'Голосовых сообщений отправлено', '#304d91'],
+    {label:'Твой год в Limochat', value:format(data.messages), caption:'Отправлено сообщений', color:'#49349e', art:()=>avatar({...S.me,src:S.me.avatar},84)},
+    {label:'Главный собеседник', value:top ? format(top.messages) : 'Пока без лидера', caption:top ? 'Сообщений в самой активной личной переписке' : 'Здесь появится статистика самой активной личной переписки.', color:'#74415e', art:top?()=>avatar({name:'?'},84):null},
+    {label:'На связи', value:format(data.days), caption:'Дней с сообщениями · '+format(data.chats)+' чатов', color:'#245c67'},
+    {label:'За кадром', value:format(data.photos), caption:'Отправлено фото · '+format(data.voice)+' голосовых', color:'#86542c'},
+    {label:'На кого похож твой стиль', value:styles[data.style] || 'Ещё формируется', caption:'Образ по твоим сообщениям. Имена других пользователей здесь не раскрываются.', color:'#394783'},
   ];
   let step = 0;
-  const card = h('article', {role:'status', 'aria-live':'polite', style:{
-    background:'linear-gradient(145deg, var(--recap-color), #161026)', color:'#fff', padding:'28px',
-    borderRadius:'24px', minHeight:'220px', display:'grid', alignContent:'center', gap:'12px',
+  const card = h('article', {style:{
+    background:'radial-gradient(ellipse at 85% 0%, #ffffff23, transparent 56%), linear-gradient(145deg, var(--recap-color), #171026)',
+    color:'#fff', padding:'clamp(20px, 5vw, 48px)', borderRadius:'24px', minHeight:'min(60vh, 500px)',
+    display:'grid', alignContent:'center', gap:'16px', overflowWrap:'anywhere',
   }});
+  const content = h('div', {class:'stack', 'aria-live':'polite'});
+  const progress = h('div', {style:{display:'flex',gap:'6px'}, 'aria-hidden':'true'});
   const back = h('button', {class:'btn btn-ghost', type:'button', onclick:()=>show(step - 1)}, 'Назад');
   const next = h('button', {class:'btn btn-primary', type:'button', onclick:()=>show(step + 1)}, 'Дальше');
+  let motion;
   function show(index) {
     step = (index + slides.length) % slides.length;
-    const [label, value, caption, color] = slides[step];
+    const {label,value,caption,color,art} = slides[step];
     card.style.setProperty('--recap-color', color);
-    card.replaceChildren(h('small', {}, `Limochat · ${data.year} · ${step + 1}/${slides.length}`),
-      h('h2', {}, label), h('strong', {style:{fontSize:'clamp(2rem, 10vw, 4rem)', lineHeight:'1'}},
-        new Intl.NumberFormat('ru').format(value)), h('p', {}, caption));
+    progress.replaceChildren(...slides.map((_,i)=>h('span',{style:{flex:'1',height:'4px',borderRadius:'4px',background:i<=step?'#fff':'#ffffff44'}})));
+    content.replaceChildren(...(art ? [art()] : []), h('small', {}, `Limochat · ${data.year} · ${step + 1}/${slides.length}`),
+      h('h2', {}, label), h('strong', {style:{fontSize:'clamp(2rem, 7vw, 4.5rem)', lineHeight:'1.1'}}, value), h('p', {}, caption));
+    motion?.cancel();
+    if (content.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      motion = content.animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0)'}],
+        {duration:350,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+    back.disabled = step === 0;
     next.textContent = step === slides.length - 1 ? 'Сначала' : 'Дальше';
   }
-  body.replaceChildren(card, h('div', {class:'quick'}, back, next));
+  card.append(progress,content);
+  body.replaceChildren(card, h('div', {style:{display:'flex',justifyContent:'space-between',gap:'12px'}}, back, next));
+  body.addEventListener('keydown', event=>{
+    if(event.key==='ArrowRight'){event.preventDefault();show(step + 1);}
+    if(event.key==='ArrowLeft'&&step>0){event.preventDefault();show(step - 1);}
+  });
   show(0);
+  next.focus({preventScroll:true});
 }
