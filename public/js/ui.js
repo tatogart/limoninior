@@ -126,6 +126,15 @@ const ICONS = {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Verified "галочка" badge. */
+const badgeTextures = [
+  '<path d="M-1 5Q6 1 11 5T25 4M-2 10Q7 6 14 9T26 9M-2 16Q6 11 11 15T26 15M-1 21Q8 16 15 21T26 19" fill="none" stroke="#f8c58a" stroke-width="1.5"/><path d="M-1 7Q6 3 12 7T25 6M-1 18Q8 14 14 18T25 17" fill="none" stroke="#512a17" stroke-width="1.4"/>',
+  '<path d="M0 5 7 3 12 6 19 2 24 6M0 17 6 13 10 16 17 14 24 18M6 13 7 3M17 14 15 24" fill="none" stroke="#b3bfca" stroke-width="1.3"/><path d="M2 9l3 2m13-3 3 1M9 21l3-1" stroke="#38434f" stroke-width="2"/>',
+  '<path d="M-4 17 16-3M0 24 24 0M10 25 25 10" stroke="#e5edf7" stroke-width="3"/><path d="M1 22 22 1" stroke="#c1ccdc"/>',
+  '<path d="M-4 16 16-4M2 23 23 2M11 25 25 11" stroke="#ffd779" stroke-width="4"/><path d="M2 23 23 2" stroke="#fff1b1" stroke-width="1.3"/>',
+  '<path d="m0 0 12 3 12-3-7 11 7 13-12-5-12 5 6-13z" fill="#6ef0ff"/><path d="m12 3 5 8-5 8-6-8z" fill="#126698"/><path d="m0 0 6 11 11 0 7 13" fill="none" stroke="#c6faff" stroke-width="1.4"/>',
+];
+let badgeTextureId = 0;
+
 export function badge(level) {
   const tier = CHECKMARK_LEVELS[level - 1];
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -135,6 +144,12 @@ export function badge(level) {
   svg.setAttribute('aria-label', label);
   if (tier) svg.style.color = tier.color;
   svg.innerHTML = '<path d="M12 1.8l2.4 1.9 3-.3 1.1 2.8 2.8 1.1-.3 3 1.9 2.4-1.9 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.2l-2.4-1.9-3 .3-1.1-2.8-2.8-1.1.3-3L1.1 12l1.9-2.4-.3-3 2.8-1.1L6.6 2.7l3 .3z" fill="currentColor"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (tier) {
+    const id = 'verification-texture-' + (++badgeTextureId);
+    svg.insertAdjacentHTML('afterbegin', '<defs><pattern id="' + id + '" patternUnits="userSpaceOnUse" width="24" height="24"><rect width="24" height="24" fill="' + tier.color + '"/><g opacity=".68">' + badgeTextures[level - 1] + '</g></pattern></defs>');
+    svg.querySelector('path[fill="currentColor"]').setAttribute('fill', 'url(#' + id + ')');
+    svg.lastElementChild.style.filter = 'drop-shadow(0 1px 1px #000b)';
+  }
   const title = document.createElementNS(SVG_NS, 'title');
   title.textContent = label;
   svg.prepend(title);

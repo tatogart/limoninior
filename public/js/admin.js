@@ -593,6 +593,9 @@ async function channels() {
             }, 'btn-primary'),
             c.verified ? act('Снять галочку', () => doIt('post', `/admin/channels/${c.id}/verify`, { verified: false }, `Снять галочку с «${c.title}»?`))
               : act('✓ Верифицировать', () => doIt('post', `/admin/channels/${c.id}/verify`, { verified: true }), 'btn-primary'),
+            CHECKMARK_LEVELS[c.checkmarkLevel] ? act('Выдать: ' + CHECKMARK_LEVELS[c.checkmarkLevel].name + ' галочка',
+              () => doIt('post', `/admin/channels/${c.id}/verify`, { verified: true, level: c.checkmarkLevel + 1 },
+                `Выдать следующий уровень галочки каналу «${c.title}»?`)) : null,
             act(c.scam?'Снять SCAM':'Отметить SCAM',()=>markScam('channels',c,load)),
             c.verifyRequested ? act('Отклонить', () => doIt('post', `/admin/channels/${c.id}/reject`, {})) : null,
             act('Удалить', () => doIt('del', `/admin/channels/${c.id}`, null, `Удалить канал «${c.title}» со всеми постами?`, true), 'btn-danger-ghost')));
