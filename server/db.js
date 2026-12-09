@@ -364,3 +364,6 @@ db.exec('CREATE INDEX IF NOT EXISTS chats_community ON chats(community_id, posit
 
 // A private dialog can be removed from one account without deleting its peer’s copy.
 addColumn('chat_members','hidden_at','INTEGER NOT NULL DEFAULT 0');
+
+// Supports the account-scoped annual recap without scanning other users' history.
+db.exec('CREATE INDEX IF NOT EXISTS messages_sender_created ON messages(sender_id, created_at)');
