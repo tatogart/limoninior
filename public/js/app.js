@@ -3559,6 +3559,7 @@ async function toolsModal(){
     h('label',{class:'tools-search-wrap'},icon('search'),search),
     h('p',{class:'tools-no-results',hidden:true},'Ничего не найдено. Попробуйте другое название.'),
     group('Основное',row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
+    group('Итоги года',row('star','Мой год в Limochat',()=>{modal.close();afterHistory(openYearRecap);})),
     group('Общение и развлечения',row('gamepad','Мини-игры',gamesHub),featureOn('bots')?row('bot','Мои боты',myBotsModal):null,row('eye','Анонимные послания'+(S.anonUnread?' · '+S.anonUnread:''),()=>anonInbox()),row('megaphone','Каталог каналов',popularChannelsModal),row('plus','Создать группу или канал',()=>{const r=V.menuBtn.getBoundingClientRect();createMenu(r.left,r.bottom);})),
     group('Подарки и подписка',row('coin','Лимоны · '+(S.me.coins??0),myGiftsModal),row('crown',planById(S.me.sub)?.name||'Подписки Limochat',subscriptionsModal),row('gift','Коллекционные подарки',openCollectibles),row('gift','Пригласить друзей',referralModal)),
     group('Приложение',S.me.betaAccess?row('sparkles','Бета-сервер',()=>navigate('/beta')):null,row('moon','Сменить светлую / тёмную тему',()=>{S.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';saveSettings();}),row('sparkles','Сотрудничество',()=>window.open('/partners','_blank','noopener')),row('megaphone','Новости Limochat',async()=>{try{const r=await api.get('/news/channel');if(r.chat){upsertChat(r.chat);renderChatList();openChat(r.chat.id);}else openChannel(r.channel);}catch(e){toast(errorText(e),'error');}}),row('info','Справка',()=>window.open('/help','_blank','noopener')),!isStandalone()?row('download','Установить приложение',installApp):null,(S.me.isModerator||S.me.isAdmin)?row('shield','Модерация',moderatorPanel):null,row('logout','Выйти из аккаунта',async()=>{if(await confirmDialog('Выйти из аккаунта на этом устройстве?',{ok:'Выйти',danger:true}))logout();})))});
@@ -4483,3 +4484,39 @@ document.addEventListener('keydown', (e) => {
 });
 
 boot();
+
+async function openYearRecap() {
+  const body = h('div', {class:'stack'}, h('p', {role:'status'}, 'Собираем итоги…'));
+  openModal({title:'Мой год в Limochat', body});
+  let data;
+  try { data = await api.get('/me/year-recap'); }
+  catch {
+    body.replaceChildren(h('p', {role:'status'}, 'Не удалось загрузить итоги. Попробуй позже.'));
+    return;
+  }
+  const slides = [
+    ['Сообщения', data.messages, 'Сообщений отправлено', '#4734a5'],
+    ['Переписки', data.chats, 'Чатов, в которые ты писал', '#12585c'],
+    ['Активность', data.days, 'Дней с сообщениями', '#873661'],
+    ['Фото', data.photos, 'Фотографий отправлено', '#75421a'],
+    ['Голосовые', data.voice, 'Голосовых сообщений отправлено', '#304d91'],
+  ];
+  let step = 0;
+  const card = h('article', {role:'status', 'aria-live':'polite', style:{
+    background:'linear-gradient(145deg, var(--recap-color), #161026)', color:'#fff', padding:'28px',
+    borderRadius:'24px', minHeight:'220px', display:'grid', alignContent:'center', gap:'12px',
+  }});
+  const back = h('button', {class:'btn btn-ghost', type:'button', onclick:()=>show(step - 1)}, 'Назад');
+  const next = h('button', {class:'btn btn-primary', type:'button', onclick:()=>show(step + 1)}, 'Дальше');
+  function show(index) {
+    step = (index + slides.length) % slides.length;
+    const [label, value, caption, color] = slides[step];
+    card.style.setProperty('--recap-color', color);
+    card.replaceChildren(h('small', {}, `Limochat · ${data.year} · ${step + 1}/${slides.length}`),
+      h('h2', {}, label), h('strong', {style:{fontSize:'clamp(2rem, 10vw, 4rem)', lineHeight:'1'}},
+        new Intl.NumberFormat('ru').format(value)), h('p', {}, caption));
+    next.textContent = step === slides.length - 1 ? 'Сначала' : 'Дальше';
+  }
+  body.replaceChildren(card, h('div', {class:'quick'}, back, next));
+  show(0);
+}
