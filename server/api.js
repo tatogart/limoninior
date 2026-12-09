@@ -536,11 +536,28 @@ api.get('/me/year-recap', requireAuth, (req, res) => {
   const stats = q(`SELECT COUNT(*) AS messages, COUNT(DISTINCT chat_id) AS chats,
     COUNT(DISTINCT date((created_at + ?) / 1000, 'unixepoch')) AS days,
     COUNT(CASE WHEN kind = 'image' THEN 1 END) AS photos,
-    COUNT(CASE WHEN kind = 'voice' THEN 1 END) AS voice
+    COUNT(CASE WHEN kind = 'voice' THEN 1 END) AS voice,
+    AVG(CASE WHEN kind = 'text' THEN length(text) END) AS averageLength
     FROM messages WHERE sender_id = ? AND created_at >= ? AND created_at < ?
     AND kind NOT IN ('system', 'gcall')`).get(offset, req.user.id, start, end);
   res.set('Cache-Control', 'private, no-store');
-  res.json({ year, ...stats });
+  const top = q(`SELECT COUNT(*) AS messages
+    FROM messages m
+    JOIN chats c ON c.id = m.chat_id AND c.type = 'private'
+    JOIN chat_members own ON own.chat_id = c.id AND own.user_id = m.sender_id AND own.hidden_at = 0
+    JOIN chat_members peer ON peer.chat_id = c.id AND peer.user_id <> m.sender_id
+    JOIN users u ON u.id = peer.user_id AND u.banned = 0 AND u.google_sub NOT LIKE 'bot:%' AND u.google_sub <> ?
+    WHERE m.sender_id = ? AND m.created_at >= ? AND m.created_at < ?
+      AND m.kind NOT IN ('system', 'gcall')
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
+        (b.user_id = m.sender_id AND b.blocked_id = u.id) OR (b.user_id = u.id AND b.blocked_id = m.sender_id))
+    GROUP BY u.id ORDER BY messages DESC, u.id LIMIT 1`).get(OFFICIAL_SUB, req.user.id, start, end);
+  const { averageLength, ...totals } = stats;
+  const style = stats.messages < 5 ? null
+    : stats.voice * 3 >= stats.messages ? 'voice'
+    : stats.photos * 3 >= stats.messages ? 'visual'
+    : averageLength === null ? null : averageLength >= 100 ? 'detailed' : 'concise';
+  res.json({ year, ...totals, style, top });
 });
 
 api.patch('/me', requireAuth, (req, res) => {
