@@ -135,7 +135,38 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
   async function show(){try{const result=await api.get(endpoint+'/files/'+file.id+'/grants');body.replaceChildren(user,chat,role,expires,button('Предоставить доступ',async()=>{try{let userId=null;if(user.value.trim()){const resolved=await api.get('/resolve/'+encodeURIComponent(user.value.trim().replace(/^@/,'')));if(resolved.type!=='user')throw Error('not_found');userId=resolved.user.id;}await api.post(endpoint+'/files/'+file.id+'/grants',{userId,chatId:chat.value?Number(chat.value):null,role:role.value,expiresAt:expires.value?new Date(expires.value).getTime():null});show();}catch(e){error(e);}}),...result.grants.map(g=>h('p',{},(g.userId?t('Пользователь')+' '+g.userId:t('Чат')+' '+g.chatId)+' · '+g.role,button('Отозвать',async()=>{try{await api.del(endpoint+'/files/'+file.id+'/grants/'+g.id);show();}catch(e){error(e);}}))));}catch(e){error(e);}}await show();
  }
  async function versions(file){const body=h('div',{class:'beyond-hub'});openModal({title:t('Версии')+' · '+file.name,body,translate:t});const fileInput=h('input',{type:'file','aria-label':t('Новая версия'),onchange:e=>{if(e.target.files[0])enqueue([e.target.files[0]],file);}});try{const result=await api.get(endpoint+'/files/'+file.id+'/versions');body.replaceChildren(fileInput,...result.versions.map(v=>h('p',{},String(v.version)+' · '+new Date(v.createdAt).toLocaleString(),button('Скачать',()=>download(file,v.version)),button('Восстановить',async()=>{try{await api.post(endpoint+'/files/'+file.id+'/versions/'+v.version+'/restore');load();}catch(e){error(e);}}))));}catch(e){error(e);}}
- async function send(ids){const files=items.filter(f=>ids.includes(f.id)&&f.kind==='file');if(!files.length)return;const select=h('select',{'aria-label':t('Чат')},getChats().filter(c=>c.canPost!==false&&!c.blocked).map(c=>h('option',{value:c.id},c.title||c.peer?.name||t('Избранное'))));const body=h('div',{class:'beyond-hub'},select);const dialog=openModal({title:t('Отправить в чат'),body,translate:t});body.append(button('Отправить',async e=>{e.currentTarget.disabled=true;try{for(const file of files)await api.post('/chats/'+select.value+'/cloud-files',{fileId:file.id});dialog.close();}catch(errorValue){error(errorValue);e.currentTarget.disabled=false;}}));}
+ async function send(ids){
+  const files=items.filter(file=>ids.includes(file.id)&&file.kind==='file');
+  if(!files.length)return;
+  const chats=getChats().filter(chat=>chat.canPost!==false&&!chat.blocked);
+  if(!chats.length){message('Пока недоступно');return;}
+  const select=h('select',{'aria-label':t('Чат')},chats.map(chat=>h('option',{value:chat.id},chat.title||chat.peer?.name||t('Избранное'))));
+  const status=h('p',{role:'status'});
+  const progress=h('progress',{max:files.length,value:0,'aria-label':t('Отправить в чат')});
+  const body=h('div',{class:'beyond-hub'},select,progress,status);
+  let sent=0,closed=false;
+  const dialog=openModal({title:t('Отправить в чат'),body,translate:t,onClose:()=>{closed=true;}});
+  const submit=button('Отправить',async()=>{
+   const chatId=select.value;
+   submit.disabled=select.disabled=true;
+   status.textContent='';
+   try{
+    while(sent<files.length&&!closed){
+     await api.post('/chats/'+chatId+'/cloud-files',{fileId:files[sent].id});
+     progress.value=++sent;
+    }
+    if(!closed)dialog.close();
+   }catch{
+    if(closed)return;
+    status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');
+    submit.textContent=t('Повторить');
+    submit.disabled=false;
+    select.disabled=sent>0;
+   }
+  });
+  body.append(submit);
+ }
+
  function enqueue(files,versionFile=null){for(const file of files){if(!status?.configured){message('Квота Cloud ещё не настроена владельцем.');break;}if(file.size>status.maxFileBytes){message('Файл слишком большой');continue;}jobs.push({file,folder,versionFile,state:'queued',percent:0});}drawJobs();pump();input.value='';}
  function drawJobs(){if(disposed)return;uploads.replaceChildren(...jobs.map(job=>h('div',{class:'beyond-upload'},h('span',{},job.file.name+' · '+(job.state==='done'?t('Загружено'):job.state==='error'?t('Ошибка загрузки'):job.state==='queued'&&!navigator.onLine?t('Ожидает подключения'):job.percent+'%')),h('progress',{max:100,value:job.percent}),job.state==='uploading'?button('Отмена',()=>activeUpload?.abort()):job.state==='queued'?button('Отмена',()=>{const index=jobs.indexOf(job);if(index>=0&&job.state==='queued'){jobs.splice(index,1);drawJobs();}}):job.state==='error'?button('Повторить',()=>{job.state='queued';job.percent=0;drawJobs();pump();}):null)));}
  function pump(){if(disposed||activeUpload||!navigator.onLine)return;const job=jobs.find(j=>j.state==='queued');if(!job)return;job.state='uploading';const xhr=activeUpload=new XMLHttpRequest();const suffix=job.versionFile?'/files/'+job.versionFile.id+'/versions?revision='+job.versionFile.revision:'/upload'+(job.folder?'?folder='+encodeURIComponent(job.folder):'');xhr.open('POST','/api'+endpoint+suffix);xhr.setRequestHeader('X-Limochat-Account',String(me.id));xhr.timeout=120000;xhr.upload.onprogress=e=>{if(e.lengthComputable){job.percent=Math.min(99,Math.round(e.loaded/e.total*100));drawJobs();}};const finish=success=>{if(activeUpload!==xhr)return;activeUpload=null;job.state=success?'done':'error';if(success)job.percent=100;drawJobs();if(!disposed){if(success)load();pump();}};xhr.onload=()=>finish(xhr.status>=200&&xhr.status<300);xhr.onerror=xhr.onabort=xhr.ontimeout=()=>finish(false);const form=new FormData();form.append('file',job.file);xhr.send(form);drawJobs();}
