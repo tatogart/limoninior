@@ -13,6 +13,13 @@ main() {
   exec 9>/run/limoninior-update.lock
   flock -n 9 || exit 0
 
+  # Under disk pressure, clear only the regenerable APT download cache.
+  local free_kib
+  free_kib=$(df -Pk /var/cache/apt/archives 2>/dev/null | awk 'NR == 2 {print $4}')
+  if [[ $free_kib =~ ^[0-9]+$ ]] && (( free_kib < 262144 )) && command -v apt-get >/dev/null; then
+    apt-get clean || true
+  fi
+
   write_status() { # ok message
     printf '{"at":%s,"ok":%s,"message":"%s","version":"%s"}\n' "$(date +%s%3N)" "$1" "$2" \
       "$(cat /opt/limoninior/VERSION 2>/dev/null)" > "$status.tmp" && mv "$status.tmp" "$status"
