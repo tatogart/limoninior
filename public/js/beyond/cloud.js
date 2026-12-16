@@ -100,7 +100,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
  function preview(file){
   const url='/api'+endpoint+'/files/'+file.id+'/content?preview=1';let content;
   if(/^image\/(png|jpeg|gif|webp)$/.test(file.mime))content=h('img',{src:url,alt:file.name,class:'beyond-preview'});
-  else if(file.mime?.startsWith('audio/'))content=h('audio',{src:url,controls:true});
+  else if(['audio/ogg','audio/mpeg'].includes(file.mime))content=h('audio',{src:url,controls:true,preload:'metadata'});
   else if(file.mime==='video/mp4')content=h('video',{src:url,controls:true,class:'beyond-preview'});
   else if(['application/pdf','text/plain'].includes(file.mime))content=h('iframe',{src:url,title:file.name,sandbox:'',referrerpolicy:'no-referrer',class:'beyond-preview'});
   else content=h('p',{},file.name+' · '+size(file.size));
