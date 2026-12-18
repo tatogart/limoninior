@@ -93,7 +93,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
     own?action('user','Доступ',()=>grants(file)):null,
     file.kind==='file'?action('clock','Версии',()=>versions(file)):null,
     file.kind==='file'?action('forward','Отправить в чат',()=>send([file.id])):null,
-    file.sourceMessageId&&onSourceMessage?action('chat','Открыть исходное сообщение',()=>onSourceMessage(file.sourceMessageId)):null,
+    file.sourceMessageId&&onSourceMessage?action('chat','Открыть исходное сообщение',async()=>{const {chatId,messageId}=await api.get(endpoint+'/files/'+file.id+'/source');onSourceMessage(chatId,messageId);}):null,
     own?action('trash','Удалить',()=>api.post(endpoint+'/files/'+file.id+'/trash')):null];
  }
  function download(file,version){const url='/api'+endpoint+'/files/'+file.id+'/content'+(version?'?version='+version:'');const a=h('a',{href:url,download:file.name});a.click();}
