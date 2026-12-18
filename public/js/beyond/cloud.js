@@ -78,6 +78,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
   for(const file of items){
    const check=h('input',{type:'checkbox',checked:selected.has(file.id),'aria-label':file.name,onchange:e=>{e.target.checked?selected.add(file.id):selected.delete(file.id);drawToolbar();}});
    const title=button(file.name,()=>file.kind==='folder'?enter(file):preview(file));
+   if(file.favorite)title.append(' ',h('span',{role:'img','aria-label':t('В избранном'),title:t('В избранном')},'★'));
    const row=h('article',{class:'beyond-file',oncontextmenu:e=>{e.preventDefault();contextMenu(e.clientX,e.clientY,actions(file));}},check,title,h('small',{},file.kind==='folder'?'📁':size(file.size)),button('Ещё',e=>{const r=e.currentTarget.getBoundingClientRect();contextMenu(r.left,r.bottom,actions(file));}));
    list.append(row);
   }
@@ -92,7 +93,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
     action('edit','Переименовать',async()=>{const name=prompt(t('Название'),file.name);if(name)await api.patch(endpoint+'/files/'+file.id,{name,revision:file.revision});}),
     own?action('folder','Переместить',()=>chooseFolder(async parentId=>{await api.patch(endpoint+'/files/'+file.id,{parentId,revision:file.revision});load();})):null,
     file.kind==='file'?action('copy','Копировать',()=>chooseFolder(async parentId=>{await api.post(endpoint+'/files/'+file.id+'/copy',{parentId});load();})):null,
-    own?action('star','Избранное',()=>api.patch(endpoint+'/files/'+file.id,{favorite:!file.favorite,revision:file.revision})):null,
+    own?action('star',file.favorite?'Убрать из избранного':'В избранное',()=>api.patch(endpoint+'/files/'+file.id,{favorite:!file.favorite,revision:file.revision})):null,
     own?action('user','Доступ',()=>grants(file)):null,
     file.kind==='file'?action('clock','Версии',()=>versions(file)):null,
     file.kind==='file'?action('forward','Отправить в чат',()=>send([file.id])):null,
