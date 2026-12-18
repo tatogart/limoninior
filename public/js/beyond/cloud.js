@@ -104,7 +104,13 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
   else if(file.mime==='video/mp4')content=h('video',{src:url,controls:true,class:'beyond-preview'});
   else if(['application/pdf','text/plain'].includes(file.mime))content=h('iframe',{src:url,title:file.name,sandbox:'',referrerpolicy:'no-referrer',class:'beyond-preview'});
   else content=h('p',{},file.name+' · '+size(file.size));
-  openModal({title:file.name,body:h('div',{class:'beyond-hub'},content,h('small',{},t('Не проверено антивирусом')),button('Скачать',()=>download(file))),translate:t});
+  const area=h('div',{},content);
+  if(['IMG','AUDIO','VIDEO'].includes(content.tagName)){
+   content.addEventListener('error',()=>{
+    area.replaceChildren(h('p',{role:'status'},t('Пока недоступно')),h('small',{},file.name+' · '+size(file.size)));
+   },{once:true});
+  }
+  openModal({title:file.name,body:h('div',{class:'beyond-hub'},area,h('small',{},t('Не проверено антивирусом')),button('Скачать',()=>download(file))),translate:t});
  }
  async function showHistory(){
   const body=h('div',{class:'beyond-hub','aria-live':'polite'});
