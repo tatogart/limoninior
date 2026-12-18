@@ -7,7 +7,7 @@ export async function initBeyond({me,socket,addNavigation,openChat,openMessage,o
  let currentModal=null,rememberTimer,startTimer,disposed=false;
  let preferences=enabled.hub?await api.get('/beyond/hub/preferences'):null;
  const translation=enabled.translate?(await import('./translate.js')).createTranslationClient({me,onNotice,onRefresh,configured:status.modules.translate.configured}):null;
- const openCloud=async()=>{if(disposed)return;currentModal?.close();const {openCloud}=await import('./cloud.js');currentModal=await openCloud({me,getChats});return currentModal;};
+ const openCloud=async()=>{if(disposed)return;currentModal?.close();const {openCloud}=await import('./cloud.js');currentModal=await openCloud({me,getChats,onSourceMessage:openMessage});return currentModal;};
  const openDev=async()=>{if(disposed)return;currentModal?.close();const {openDev}=await import('./dev.js');currentModal=await openDev({me});return currentModal;};
  const openTranslation=async()=>{if(disposed)return;currentModal?.close();currentModal=await translation?.openSettings();return currentModal;};
  const open=async()=>{
