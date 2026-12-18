@@ -80,7 +80,16 @@ async function openChat(chat,messageId=null){
  view.input.value=state.drafts[chat.id]||'';view.input.disabled=chat.canPost===false||!!chat.blocked;view.send.disabled=view.input.disabled;view.attach.disabled=view.input.disabled;view.input.placeholder=view.input.disabled?t("Отправка сообщений недоступна"):t("Написать сообщение…");beyondClient?.attachComposer(chat,view.input);view.messages.replaceChildren(h('div',{class:'list-empty'},t("Загружаем переписку…")));
  try{
   const path='/chats/'+chat.id+'/messages';
-  const result=await request(messageId?path+'/around/'+encodeURIComponent(messageId):path);
+  let result;
+  let tooFar=false;
+  try{
+   result=await request(messageId?path+'/around/'+encodeURIComponent(messageId):path);
+  }catch(error){
+   if(!messageId||error.code!=='too_far')throw error;
+   if(turn!==state.epoch)return;
+   tooFar=true;
+   result=await request(path);
+  }
   if(turn!==state.epoch)return;
   state.messages=result.messages;
   view.older.hidden=!result.hasMore;
@@ -88,7 +97,7 @@ async function openChat(chat,messageId=null){
   if(messageId){
    const target=[...view.messages.children].find(node=>node.dataset.messageId===String(messageId));
    if(target)target.scrollIntoView({block:'center'});
-   else toast(t("Сообщение удалено"));
+   else toast(tooFar?t("Сообщение находится выше. Загрузите предыдущие сообщения."):t("Сообщение удалено"));
   }else view.input.focus();
  }catch(error){if(turn===state.epoch)view.messages.replaceChildren(h('div',{class:'list-empty'},betaError(error)));}
 }
