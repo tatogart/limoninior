@@ -72,13 +72,34 @@ function drawMessages({bottom=false}={}){
  updateMessageSearch();updateJump();
 }
 async function markRead(){if(!state.current||!state.messages.length||document.hidden)return;const id=state.current.id,mid=state.messages.at(-1).id;try{await request('/chats/'+id+'/read',{method:'POST',body:{messageId:mid}});const chat=state.chats.find(c=>c.id===id);if(chat){chat.unread=0;drawList();}}catch{}}
-async function openChat(chat){
+async function openChat(chat,messageId=null){
  beyondClient?.remember(chat.id);
  saveDraft();state.reply=null;state.searchText='';view.messageSearch.value='';view.searchBar.hidden=true;drawReply();const turn=++state.epoch;state.current=chat;state.messages=[];root.classList.add('chat-open');drawList();view.chat.hidden=false;view.welcome.hidden=true;
  view.voice.hidden=view.video.hidden=chat.type!=='private'||!chat.peer||chat.peer.bot||chat.peer.id===state.me.id||!!chat.blocked;
  view.chatIdentity.disabled=!chat.peer;view.chatIdentity.replaceChildren(chatAvatar(chat,40),h('div',{},h('strong',{},title(chat)),h('small',{},chat.type==='private'?(chat.peer?.online?t("В сети"):t("Личный чат")):chat.type==='saved'?t("Только для вас"):chat.membersCount+t(" участников"))));
  view.input.value=state.drafts[chat.id]||'';view.input.disabled=chat.canPost===false||!!chat.blocked;view.send.disabled=view.input.disabled;view.attach.disabled=view.input.disabled;view.input.placeholder=view.input.disabled?t("Отправка сообщений недоступна"):t("Написать сообщение…");beyondClient?.attachComposer(chat,view.input);view.messages.replaceChildren(h('div',{class:'list-empty'},t("Загружаем переписку…")));
- try{const result=await request('/chats/'+chat.id+'/messages');if(turn!==state.epoch)return;state.messages=result.messages;view.older.hidden=!result.hasMore;drawMessages({bottom:true});drawInspector();markRead();view.input.focus();}catch(error){if(turn===state.epoch)view.messages.replaceChildren(h('div',{class:'list-empty'},betaError(error)));}
+ try{
+  const path='/chats/'+chat.id+'/messages';
+  let result;
+  let tooFar=false;
+  try{
+   result=await request(messageId?path+'/around/'+encodeURIComponent(messageId):path);
+  }catch(error){
+   if(!messageId||error.code!=='too_far')throw error;
+   if(turn!==state.epoch)return;
+   tooFar=true;
+   result=await request(path);
+  }
+  if(turn!==state.epoch)return;
+  state.messages=result.messages;
+  view.older.hidden=!result.hasMore;
+  drawMessages({bottom:true});drawInspector();markRead();
+  if(messageId){
+   const target=[...view.messages.children].find(node=>node.dataset.messageId===String(messageId));
+   if(target)target.scrollIntoView({block:'center'});
+   else toast(tooFar?t("Сообщение находится выше. Загрузите предыдущие сообщения."):t("Сообщение удалено"));
+  }else view.input.focus();
+ }catch(error){if(turn===state.epoch)view.messages.replaceChildren(h('div',{class:'list-empty'},betaError(error)));}
 }
 async function older(){if(!state.current||!state.messages.length)return;const id=state.current.id,turn=state.epoch,first=state.messages[0].id;view.older.disabled=true;try{const result=await request('/chats/'+id+'/messages?before='+first);if(turn!==state.epoch)return;const previous=view.messages.scrollHeight;state.messages=[...result.messages,...state.messages];drawMessages();view.messages.scrollTop=view.messages.scrollHeight-previous;view.older.hidden=!result.hasMore;}catch(e){toast(betaError(e));}finally{view.older.disabled=false;}}
 async function send(file=null){
@@ -174,7 +195,7 @@ window.addEventListener('popstate',()=>handleBack());
 async function boot(){
  try{state.me=(await request('/me')).user;setAccountId(state.me.id);state.settings={...state.settings,...readLocal('settings',{})};state.notes=readLocal('notes',{});state.drafts=readLocal('drafts',{});state.chats=(await request('/chats')).chats;build();connectCalls();timer=setInterval(refresh,8000);
  const {initBeyond}=await import('/js/beyond/client.js');
- beyondClient=await initBeyond({me:state.me,socket,getChats:()=>state.chats,onNotice:toast,onRefresh:()=>drawMessages(),addNavigation:(open,label)=>{const button=navButton('hub','community',label,()=>open().catch(e=>toast(betaError(e))));view.rail.insertBefore(button,view.rail.querySelector('.rail-spacer'));},openChat:id=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===id);if(chat)openChat(chat);});},openMessage:(cid)=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===cid);if(chat)openChat(chat);});},onSearch:()=>afterHistory(palette)}).catch(()=>null);}catch(error){root.replaceChildren(h('div',{class:'fatal'},h('h2',{},t("Не удалось открыть бету")),h('p',{},betaError(error)),h('button',{onclick:()=>location.reload()},t("Повторить")),h('a',{href:'/?server=main'},t("Обычный Limochat"))));}
+ beyondClient=await initBeyond({me:state.me,socket,getChats:()=>state.chats,onNotice:toast,onRefresh:()=>drawMessages(),addNavigation:(open,label)=>{const button=navButton('hub','community',label,()=>open().catch(e=>toast(betaError(e))));view.rail.insertBefore(button,view.rail.querySelector('.rail-spacer'));},openChat:id=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===id);if(chat)openChat(chat);});},openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>{const chat=state.chats.find(c=>c.id===cid);if(chat)openChat(chat,mid);});},onSearch:()=>afterHistory(palette)}).catch(()=>null);}catch(error){root.replaceChildren(h('div',{class:'fatal'},h('h2',{},t("Не удалось открыть бету")),h('p',{},betaError(error)),h('button',{onclick:()=>location.reload()},t("Повторить")),h('a',{href:'/?server=main'},t("Обычный Limochat"))));}
 }
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();palette();}if(event.key==='Escape'){closeMenu();if(closeTopModal())return;setFocus(false);if(view.emoji)view.emoji.hidden=true;}});
 window.addEventListener('beforeunload',saveDraft);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
