@@ -8,20 +8,21 @@ const button=(label,action,attrs={})=>h('button',{type:'button',class:'beyond-bu
 export async function chooseFolder(save){
  loadBeyondStyles();
  const status=h('p',{role:'status'});
+ const trail=h('nav',{class:'beyond-toolbar','aria-label':t('Выберите папку')});
  const folders=h('div',{class:'beyond-toolbar'});
- const body=h('div',{class:'beyond-hub'},status,folders);
+ const body=h('div',{class:'beyond-hub'},trail,status,folders);
  let chosen=null,closed=false;
  const dialog=openModal({title:t('Выберите папку'),body,translate:t,onClose:()=>{closed=true;}});
  const root=button('Корень',()=>{chosen=null;draw();});
  const confirm=button('Сохранить здесь',async()=>{
-  confirm.disabled=true;folders.inert=true;status.textContent=t('Сохраняем…');
+  confirm.disabled=true;trail.inert=folders.inert=true;status.textContent=t('Сохраняем…');
   try{await save(chosen);dialog.close();}
-  catch{if(!closed){status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');confirm.disabled=false;folders.inert=false;}}
+  catch{if(!closed){status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');confirm.disabled=false;trail.inert=folders.inert=false;}}
  });
- body.prepend(root);
+ trail.append(root);
  body.append(confirm);
  async function draw(cursor=null){
-  root.disabled=true;confirm.disabled=true;folders.inert=true;status.textContent=t('Загрузка…');
+  trail.inert=folders.inert=true;confirm.disabled=true;status.textContent=t('Загрузка…');
   if(cursor===null)folders.replaceChildren();
   else folders.querySelector('[data-next]')?.remove();
   try{
@@ -30,7 +31,9 @@ export async function chooseFolder(save){
    if(cursor!==null)query.set('cursor',cursor);
    const result=await api.get(endpoint+'/files?'+query);
    if(closed)return;
-   status.textContent=result.breadcrumbs.map(folder=>folder.name).join(' / ')||t('Корень');
+   trail.replaceChildren(root,...result.breadcrumbs.map(folder=>
+    button(folder.name,()=>{chosen=folder.id;draw();},{disabled:folder.id===chosen,'aria-current':folder.id===chosen?'location':null})));
+   status.textContent='';
    folders.append(...result.items.filter(file=>file.kind==='folder').map(file=>button(file.name,()=>{chosen=file.id;draw();})));
    if(result.next)folders.append(button('Ещё',()=>draw(result.next),{dataset:{next:'true'}}));
    confirm.disabled=false;
@@ -38,7 +41,7 @@ export async function chooseFolder(save){
    if(closed)return;
    status.textContent=t('Не удалось сохранить. Попробуйте ещё раз.');
    folders.append(button('Повторить',event=>{event.currentTarget.remove();draw(cursor);}));
-  }finally{if(!closed){root.disabled=false;folders.inert=false;}}
+  }finally{if(!closed){trail.inert=folders.inert=false;}}
  }
  await draw();
  return dialog;
