@@ -16,3 +16,5 @@ Object.assign(translations,{
  'В избранное':'Add to favorites',
  'Убрать из избранного':'Remove from favorites',
 });
+
+translations['Снять выделение']='Clear selection';
