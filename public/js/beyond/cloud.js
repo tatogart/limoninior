@@ -5,7 +5,7 @@ import {loadBeyondStyles} from './hub.js';
 const endpoint='/beyond/cloud';
 const size=bytes=>new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format((bytes||0)/1048576)+' MB';
 const button=(label,action,attrs={})=>h('button',{type:'button',class:'beyond-button',onclick:action,...attrs},t(label));
-export async function chooseFolder(save){
+export async function chooseFolder(save,{excludedFolderId=null}={}){
  loadBeyondStyles();
  const status=h('p',{role:'status'});
  const trail=h('nav',{class:'beyond-toolbar','aria-label':t('Выберите папку')});
@@ -34,7 +34,7 @@ export async function chooseFolder(save){
    trail.replaceChildren(root,...result.breadcrumbs.map(folder=>
     button(folder.name,()=>{chosen=folder.id;draw();},{disabled:folder.id===chosen,'aria-current':folder.id===chosen?'location':null})));
    status.textContent='';
-   folders.append(...result.items.filter(file=>file.kind==='folder').map(file=>button(file.name,()=>{chosen=file.id;draw();})));
+   folders.append(...result.items.filter(file=>file.kind==='folder'&&file.id!==excludedFolderId).map(file=>button(file.name,()=>{chosen=file.id;draw();})));
    if(result.next)folders.append(button('Ещё',()=>draw(result.next),{dataset:{next:'true'}}));
    confirm.disabled=false;
   }catch{
@@ -91,7 +91,7 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
    if(section==='trash')return [action('back','Восстановить',()=>api.post(endpoint+'/files/'+file.id+'/restore')),action('trash','Удалить навсегда',()=>confirm(t('Удалить навсегда?'))?api.post(endpoint+'/files/'+file.id+'/purge',{confirm:true}):null)];
    return [file.kind==='file'?action('download','Скачать',()=>download(file)):null,file.kind==='file'?action('eye','Предпросмотр',()=>preview(file)):null,
     action('edit','Переименовать',async()=>{const name=prompt(t('Название'),file.name);if(name)await api.patch(endpoint+'/files/'+file.id,{name,revision:file.revision});}),
-    own?action('folder','Переместить',()=>chooseFolder(async parentId=>{await api.patch(endpoint+'/files/'+file.id,{parentId,revision:file.revision});load();})):null,
+    own?action('folder','Переместить',()=>chooseFolder(async parentId=>{await api.patch(endpoint+'/files/'+file.id,{parentId,revision:file.revision});load();},{excludedFolderId:file.kind==='folder'?file.id:null})):null,
     file.kind==='file'?action('copy','Копировать',()=>chooseFolder(async parentId=>{await api.post(endpoint+'/files/'+file.id+'/copy',{parentId});load();})):null,
     own?action('star',file.favorite?'Убрать из избранного':'В избранное',()=>api.patch(endpoint+'/files/'+file.id,{favorite:!file.favorite,revision:file.revision})):null,
     own?action('user','Доступ',()=>grants(file)):null,
