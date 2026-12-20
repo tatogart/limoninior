@@ -80,7 +80,9 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
       userId: admin.body.user.id, role: 'read', expiresAt: null,
     }, tester.cookie);
     assert.equal(importGrant.status, 200);
-    assert.equal((await request('GET', filePath + '/content', undefined, admin.cookie)).status, 200);
+    const sharedImport = await fetch(origin + filePath + '/content', { headers: { cookie: admin.cookie } });
+    assert.equal(sharedImport.status, 200);
+    assert.equal(await sharedImport.text(), 'source attachment');
     assert.equal((await request('GET', filePath + '/source', undefined, admin.cookie)).status, 404);
 
 
