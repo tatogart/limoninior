@@ -65,18 +65,28 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
  function message(text){if(!disposed)notice.textContent=t(text);}
  function error(e){message(e.code==='cloud_quota_unconfigured'?'Квота Cloud ещё не настроена владельцем.':e.status===413?'Файл слишком большой':'Не удалось сохранить. Попробуйте ещё раз.');}
  function drawToolbar(){toolbar.replaceChildren(sections,search,sort,type,button(gridMode?'Список':'Сетка',()=>{gridMode=!gridMode;draw();}),button('Загрузить файлы',()=>input.click(),{disabled:!status?.configured}),input,button('Журнал доступа',showHistory),folderName,button('Создать папку',async()=>{if(!folderName.value.trim())return;try{await api.post(endpoint+'/folders',{name:folderName.value,parentId:folder});folderName.value='';await load();}catch(e){error(e);}}),button('Отправить в чат',()=>send([...selected]),{disabled:!selected.size}));}
+ let lastListQuery=null;
  async function load(append=false){
-   const turn=++epoch;if(!append){items=[];selected.clear();}message('Загрузка…');
-   try{const query=new URLSearchParams({section,search:search.value,sort:sort.value,type:type.value,cursor:append&&next?next:0});if(folder)query.set('folder',folder);
+   const turn=++epoch;message('Загрузка…');
+   try{const query=new URLSearchParams({section,search:search.value,sort:sort.value,type:type.value,cursor:0});if(folder)query.set('folder',folder);
+     const listQuery=query.toString();
+     if(append&&listQuery===lastListQuery&&next!==null)query.set('cursor',next);
+     else append=false;
      const [result,quota]=await Promise.all([api.get(endpoint+'/files?'+query),api.get(endpoint+'/status')]);if(disposed||turn!==epoch)return;
      status=quota;items=append?[...items,...result.items]:result.items;next=result.next;
+     if(listQuery!==lastListQuery)selected.clear();
+     else if(!append){
+      const available=new Set(items.map(file=>file.id));
+      for(const id of selected)if(!available.has(id))selected.delete(id);
+     }
+     lastListQuery=listQuery;
      breadcrumbs.replaceChildren(button('Корень',()=>{folder=null;section='files';sections.value=section;load();}),...result.breadcrumbs.map(f=>button(f.name,()=>{folder=f.id;section='files';sections.value=section;load();})));
      message(status.configured?size(status.used)+' / '+size(status.limit):'Квота Cloud ещё не настроена владельцем.');draw();
    }catch(e){if(!disposed&&turn===epoch)error(e);}
  }
  function draw(){if(disposed)return;drawToolbar();list.classList.toggle('grid',gridMode);list.replaceChildren();
   for(const file of items){
-   const check=h('input',{type:'checkbox',checked:selected.has(file.id),'aria-label':file.name,onchange:e=>{e.target.checked?selected.add(file.id):selected.delete(file.id);drawToolbar();}});
+   const check=file.kind==='file'&&section!=='trash'?h('input',{type:'checkbox',checked:selected.has(file.id),'aria-label':file.name,onchange:e=>{e.target.checked?selected.add(file.id):selected.delete(file.id);drawToolbar();}}):null;
    const title=button(file.name,()=>file.kind==='folder'?enter(file):preview(file));
    if(file.favorite)title.append(' ',h('span',{role:'img','aria-label':t('В избранном'),title:t('В избранном')},'★'));
    const row=h('article',{class:'beyond-file',oncontextmenu:e=>{e.preventDefault();contextMenu(e.clientX,e.clientY,actions(file));}},check,title,h('small',{},file.kind==='folder'?'📁':size(file.size)),button('Ещё',e=>{const r=e.currentTarget.getBoundingClientRect();contextMenu(r.left,r.bottom,actions(file));}));
