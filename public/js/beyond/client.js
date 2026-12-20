@@ -7,7 +7,7 @@ export async function initBeyond({me,socket,addNavigation,openChat,openMessage,o
  let currentModal=null,rememberTimer,startTimer,disposed=false;
  let preferences=enabled.hub?await api.get('/beyond/hub/preferences'):null;
  const translation=enabled.translate?(await import('./translate.js')).createTranslationClient({me,onNotice,onRefresh,configured:status.modules.translate.configured}):null;
- const openCloud=async()=>{if(disposed)return;currentModal?.close();const {openCloud}=await import('./cloud.js');currentModal=await openCloud({me,getChats});return currentModal;};
+ const openCloud=async()=>{if(disposed)return;currentModal?.close();const {openCloud}=await import('./cloud.js');currentModal=await openCloud({me,getChats,onSourceMessage:openMessage});return currentModal;};
  const openDev=async()=>{if(disposed)return;currentModal?.close();const {openDev}=await import('./dev.js');currentModal=await openDev({me});return currentModal;};
  const openTranslation=async()=>{if(disposed)return;currentModal?.close();currentModal=await translation?.openSettings();return currentModal;};
  const open=async()=>{
@@ -35,7 +35,13 @@ export async function initBeyond({me,socket,addNavigation,openChat,openMessage,o
    if(enabled.cloud&&message.file)items.push({
     icon:'cloud',label:t('Сохранить в Limo Cloud'),
     onClick:async()=>{
-     try{await api.post('/beyond/cloud/import',{messageId:message.id});onNotice(t('Файл сохранён в Cloud'));}
+     try{
+      const {chooseFolder}=await import('./cloud.js');
+      await chooseFolder(async parentId=>{
+       await api.post('/beyond/cloud/import',{messageId:message.id,parentId});
+       onNotice(t('Файл сохранён в Cloud'));
+      });
+     }
      catch{onNotice(t('Не удалось сохранить. Попробуйте ещё раз.'));}
     }
    });

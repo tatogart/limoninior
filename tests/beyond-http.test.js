@@ -59,6 +59,32 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/trash',{},tester.cookie);
     assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,tester.cookie)).status,404);
     await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/restore',{},tester.cookie);
+    const savedChat = await request('POST', '/api/chats/private', { userId: tester.body.user.id }, tester.cookie);
+    assert.equal(savedChat.status, 200);
+    const chatId = savedChat.body.chat.id;
+    const chatAttachment = new FormData();
+    chatAttachment.append('file', new Blob(['source attachment'], { type: 'text/plain' }), 'source.txt');
+    const sentAttachment = await fetch(origin + '/api/chats/' + chatId + '/files', {
+      method: 'POST', headers: { origin, cookie: tester.cookie, 'x-limochat-account': String(tester.body.user.id) },
+      body: chatAttachment,
+    });
+    assert.equal(sentAttachment.status, 200);
+    const messageId = (await sentAttachment.json()).message.id;
+    const imported = await request('POST', '/api/beyond/cloud/import', { messageId }, tester.cookie);
+    assert.equal(imported.status, 200);
+    const filePath = '/api/beyond/cloud/files/' + imported.body.id;
+    const source = await request('GET', filePath + '/source', undefined, tester.cookie);
+    assert.equal(source.status, 200);
+    assert.deepEqual(source.body, { chatId, messageId });
+    const importGrant = await request('POST', filePath + '/grants', {
+      userId: admin.body.user.id, role: 'read', expiresAt: null,
+    }, tester.cookie);
+    assert.equal(importGrant.status, 200);
+    const sharedImport = await fetch(origin + filePath + '/content', { headers: { cookie: admin.cookie } });
+    assert.equal(sharedImport.status, 200);
+    assert.equal(await sharedImport.text(), 'source attachment');
+    assert.equal((await request('GET', filePath + '/source', undefined, admin.cookie)).status, 404);
+
 
     await request('POST','/api/admin/platform',{features:{limo_dev_enabled:true}},admin.cookie);
     const botCreated=await request('POST','/api/bots',{name:'Dev HTTP bot',username:'beyondhttpbot'},tester.cookie);assert.equal(botCreated.status,200);

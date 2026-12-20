@@ -49,11 +49,21 @@ export function registerCloud(api,{db,config,gate,uploadFile,fileLimitMB,activeP
   }catch(e){fs.rmSync(target,{force:true});throw e;}
   res.json({message:shareSources.broadcastNewMessage(cid,message)});
  }));
- api.post('/beyond/cloud/import',wrap((req,res)=>{
-  const message=q('SELECT m.* FROM messages m JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? WHERE m.id=?').get(req.user.id,req.body?.messageId);
+ function sourceAttachment(uid,messageId){
+  const message=q('SELECT m.* FROM messages m JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? WHERE m.id=?').get(uid,messageId);
   if(!message?.file)throw cloudError('cloud_not_found',404);
-  const policy=familyPolicy(req.user.id)||{},chat=q('SELECT type FROM chats WHERE id=?').get(message.chat_id);
+  const policy=familyPolicy(uid)||{},chat=q('SELECT type FROM chats WHERE id=?').get(message.chat_id);
   if(policy.channels&&chat.type==='channel'||policy.bots&&q("SELECT 1 FROM chat_members cm JOIN users u ON u.id=cm.user_id WHERE cm.chat_id=? AND u.google_sub LIKE 'bot:%'").get(message.chat_id))throw cloudError('cloud_forbidden',403);
+  return message;
+ }
+ api.get('/beyond/cloud/files/:id/source',wrap((req,res)=>{
+  const file=store.access(req.user.id,req.params.id);
+  if(!file.source_message_id)throw cloudError('cloud_not_found',404);
+  const message=sourceAttachment(req.user.id,file.source_message_id);
+  res.json({chatId:message.chat_id,messageId:message.id});
+ }));
+ api.post('/beyond/cloud/import',wrap((req,res)=>{
+  const message=sourceAttachment(req.user.id,req.body?.messageId);
   const media=q('SELECT * FROM media WHERE name=? AND chat_id=?').get(message.file,message.chat_id);if(!media)throw cloudError('cloud_not_found',404);
   const file=store.addObject(req.user.id,{name:media.orig_name||message.text||'attachment',parentId:req.body?.parentId||null,sourceMessageId:message.id},{backend:'media',filename:media.name,mime:media.mime,size:media.size});changed(file.ownerId);res.json(file);
  }));
