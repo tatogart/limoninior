@@ -64,7 +64,14 @@ export async function openCloud({me,getChats=()=>[],onSourceMessage}){
  const sections=h('select',{'aria-label':'Cloud',onchange:e=>{section=e.target.value;folder=null;load();}},[['files','Мои файлы'],['recent','Недавние'],['favorite','Избранное'],['shared','Общие файлы'],['received','Полученные файлы'],['trash','Корзина']].map(([value,label])=>h('option',{value},t(label))));
  function message(text){if(!disposed)notice.textContent=t(text);}
  function error(e){message(e.code==='cloud_quota_unconfigured'?'Квота Cloud ещё не настроена владельцем.':e.status===413?'Файл слишком большой':'Не удалось сохранить. Попробуйте ещё раз.');}
- function drawToolbar(){toolbar.replaceChildren(sections,search,sort,type,button(gridMode?'Список':'Сетка',()=>{gridMode=!gridMode;draw();}),button('Загрузить файлы',()=>input.click(),{disabled:!status?.configured}),input,button('Журнал доступа',showHistory),folderName,button('Создать папку',async()=>{if(!folderName.value.trim())return;try{await api.post(endpoint+'/folders',{name:folderName.value,parentId:folder});folderName.value='';await load();}catch(e){error(e);}}),button('Отправить в чат',()=>send([...selected]),{disabled:!selected.size}));}
+ function drawToolbar(){toolbar.replaceChildren(sections,search,sort,type,button(gridMode?'Список':'Сетка',()=>{gridMode=!gridMode;draw();}),button('Загрузить файлы',()=>input.click(),{disabled:!status?.configured}),input,button('Журнал доступа',showHistory),folderName,button('Создать папку',async()=>{if(!folderName.value.trim())return;try{await api.post(endpoint+'/folders',{name:folderName.value,parentId:folder});folderName.value='';await load();}catch(e){error(e);}}),button('Отправить в чат',()=>send([...selected]),{disabled:!selected.size}));
+  if(selected.size){
+   toolbar.append(h('span',{role:'status'},t('Выбрано: {count}',{count:selected.size})),button('Снять выделение',()=>{
+    selected.clear();
+    draw();
+   }));
+  }
+ }
  let lastListQuery=null;
  async function load(append=false){
    const turn=++epoch;message('Загрузка…');
