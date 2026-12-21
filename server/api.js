@@ -1,3 +1,4 @@
+import { registerSteam } from './steam.js';
 import { cloudGrant, cloudRedeemLimiter, redeemCloudInvite } from './beyond/cloud-invites.js';
 import { beyondSchemaReady } from './beyond/migrations.js';
 import { registerBeyond } from './beyond/routes.js';
@@ -783,6 +784,7 @@ api.post('/me/referral', requireAuth, requireProfile, (req, res) => {
 
 // Everything below needs a completed profile (username chosen).
 api.use(requireAuth, requireProfile);
+registerSteam(api);
 
 
 api.get('/news/channel',(req,res)=>{

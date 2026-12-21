@@ -43,6 +43,8 @@ export const api = {
 };
 
 export const ERRORS = {
+  steam_unavailable: 'Steam сейчас недоступен. Попробуй позже.',
+  steam_already_linked: 'Steam уже привязан к этому аккаунту.',
  bad_poll:'Введите вопрос и от 2 до 10 разных вариантов ответа.',
  bad_vote:'Выберите допустимые варианты ответа.',
  poll_closed:'Голосование уже завершено.',

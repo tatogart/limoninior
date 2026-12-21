@@ -32,7 +32,7 @@ export function deleteUserAccount(user,{actorId,ip,publicUser,authorize,preserve
    if(!authorize())return false;
    // Keep a nameless sender record so other people's conversation history remains intact.
    q(`UPDATE users SET google_sub=?,email='',username=NULL,name='Удалённый аккаунт',bio='',avatar=NULL,google_pic=NULL,password_hash=NULL,recovery_hash=NULL,password_change_required=0,banned=1,banned_until=0,ban_reason=NULL,muted_until=0,deleted_at=?,last_seen=0,verified=0,coins=0,sub_tier=NULL,sub_until=0,prefs='{}',profile_color=NULL,profile_x='{}',shown_role=NULL,shown_badge=NULL,referred_by=NULL WHERE id=?`).run('deleted:'+crypto.randomBytes(24).toString('hex'),now(),uid);
-   for(const table of ['sessions','push_subs','chat_members','community_members','user_rewards','staff_moderators'])q(`DELETE FROM ${table} WHERE user_id=?`).run(uid);
+   for(const table of ['sessions','push_subs','chat_members','community_members','user_rewards','staff_moderators','steam_links'])q(`DELETE FROM ${table} WHERE user_id=?`).run(uid);
    q('DELETE FROM family_invites WHERE parent=?').run(uid);
    q('DELETE FROM stories WHERE user_id=?').run(uid);
    q('DELETE FROM profile_views WHERE user_id=? OR viewer_id=?').run(uid,uid);

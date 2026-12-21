@@ -1,3 +1,4 @@
+import { steamProfileCard } from './steam-profile.js';
 import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
 import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
 import {profileGiftsGrid} from './profile-gifts.js';
@@ -668,6 +669,9 @@ function startApp() {
   buildLayout();
   const explicitBeyondLink=location.pathname!=='/'||new URLSearchParams(location.search).has('chat');
   const requestedNova=new URLSearchParams(location.search).get('section')==='nova';
+  const steamResult=new URLSearchParams(location.search).get('steam');
+  if(steamResult==='linked')toast('Steam подключён. Карточка появилась в профиле.');
+  if(steamResult==='failed')toast('Не удалось подключить Steam. Попробуй снова или проверь, не привязан ли аккаунт уже.','error');
   loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).catch(error => {
     console.error('Could not open chat link:', error);
   }).then(() => requestedNova ? openNova() : !S.config.novaPaused && loadNova({restore:!explicitBeyondLink})).catch(error => {
@@ -3771,6 +3775,7 @@ async function openUserProfile(id, ownPreview=false) {
       tagsEl(u),
       !ownPreview&&chat&&!u.bot&&!u.official?h('button',{class:'btn friend-card-button',onclick:()=>friendCard(u.id)},icon('group'),'Карточка друга · интересы и достижения'):null,
       anonCard(u),
+      u.bot||u.official ? null : steamProfileCard(u.id,ownPreview),
       rewardsSlot,
       interfaceMode(S.settings)==='legacy'?h('div',{class:'legacy-profile-library'},h('div',{class:'pf-section-title'},'Музыка'),playlistsEl(u.px?.playlists),h('div',{class:'pf-section-title'},'Подарки'),gifts,chat?media:null):profileTabs([{id:'gifts',title:'Подарки'+(u.giftsCount?' · '+u.giftsCount:''),content:h('div',{},ownPreview?h('button',{class:'profile-collections-btn',onclick:openCollectibles},icon('gift'),'Мои коллекции и площадка'):null,gifts)},{id:'music',title:'Музыка',content:h('div',{class:'profile-music-library'},playlistsEl(u.px?.playlists)||h('p',{class:'list-note'},'Плейлистов пока нет'),ownPreview?h('button',{class:'btn btn-primary',onclick:()=>{closeTopModal();afterHistory(editProfileModal);}},'Добавить музыку'):null)},...(chat?[{id:'media',title:'Общие фото',content:media}]:[])])),
     onClose: stopTrack,

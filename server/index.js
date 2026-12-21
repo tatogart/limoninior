@@ -1,3 +1,4 @@
+import { steamAvatarHosts } from './steam.js';
 import {miniAppApi} from './beyond/dev-sdk.js';
 import {betaRouter,betaGrant,requireBeta,setBetaNotifier,preferredClient,rememberClient} from './beta.js';
 import { retireIsraelFlag } from './retire-israel-flag.js';
@@ -36,7 +37,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
       frameSrc: ["'self'",'https://accounts.google.com/gsi/',...config.miniapps.origins],
       connectSrc: ["'self'", wsOrigin, 'https://accounts.google.com/gsi/'],
-      imgSrc: ["'self'", 'data:', 'blob:'],
+      imgSrc: ["'self'", 'data:', 'blob:', ...steamAvatarHosts.map(host => 'https://' + host)],
       mediaSrc: ["'self'", 'blob:', 'data:'],
       fontSrc: ["'self'"],
       workerSrc: ["'self'"],

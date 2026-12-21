@@ -31,6 +31,7 @@ export const config = {
   miniapps:readMiniAppConfig(env),
   translation:readTranslationConfig(env),
   isProd,
+  steamApiKey: (env.STEAM_WEB_API_KEY || '').trim(),
   port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',
   // Public URL of the app, e.g. https://chat.example.ru — used for Origin checks.
