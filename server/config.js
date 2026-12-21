@@ -20,11 +20,13 @@ if (fs.existsSync(envFile)) {
 
 const env = process.env;
 const isProd = env.NODE_ENV === 'production';
+const novaPaused = isProd && env.NOVA_PAUSED !== '0';
 const list = (v) => (v || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 export const config = {
   root,
-  beyond: readBeyondPolicy(env),
+  novaPaused,
+  beyond: readBeyondPolicy(novaPaused ? {...env,BEYOND_DISABLED:'1'} : env),
   cloud: readCloudConfig(env),
   miniapps:readMiniAppConfig(env),
   translation:readTranslationConfig(env),

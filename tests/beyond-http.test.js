@@ -15,7 +15,7 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
   const origin = 'https://limo.example.test';
   const loopback = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, DATA_DIR: directory, PORT: String(port), HOST: '127.0.0.1', APP_ORIGIN: origin, NODE_ENV: 'production',
+    env: { ...process.env, DATA_DIR: directory, PORT: String(port), HOST: '127.0.0.1', APP_ORIGIN: origin, NODE_ENV: 'production', NOVA_PAUSED: '0',
       ADMIN_USERNAMES: 'beyondadmin', ADMIN_EMAILS: 'admin@example.test', ADMIN_IPS: '', ADMIN_TOTP_SECRET: 'JBSWY3DPEHPK3PXP',
       BEYOND_MINIAPP_ORIGINS:'https://apps.example.org',BEYOND_CLOUD_QUOTAS:'{"free":1048576}', BEYOND_SCHEMA_ENABLED: '1', BEYOND_BETA_ONLY: '0', BEYOND_ROLLOUT_PERCENT: '100', BEYOND_DISABLED: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],

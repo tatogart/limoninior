@@ -388,7 +388,7 @@ api.get('/config', (_req, res) => {
   const novaPublic = !beyond.disabled && beyond.schemaEnabled && !beyond.betaOnly &&
     beyond.percent === 100 && platform.features.limo_hub_enabled === true && beyondSchemaReady(db);
   res.json({ googleClientId: config.googleClientId, devLogin: config.devLogin, passwordLogin: true,
-    version: config.version, clientBuild: config.clientBuild, platform, novaPublic });
+    version: config.version, clientBuild: config.clientBuild, platform, novaPublic, novaPaused: config.novaPaused });
 });
 
 // ---------- username + password accounts ----------

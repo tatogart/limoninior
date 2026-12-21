@@ -626,7 +626,7 @@ function startApp() {
   const requestedNova=new URLSearchParams(location.search).get('section')==='nova';
   loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).catch(error => {
     console.error('Could not open chat link:', error);
-  }).then(() => requestedNova ? openNova() : loadNova({restore:!explicitBeyondLink})).catch(error => {
+  }).then(() => requestedNova ? openNova() : !S.config.novaPaused && loadNova({restore:!explicitBeyondLink})).catch(error => {
     console.warn('NOVA initialization failed:', error);
   });
   checkVersion();
@@ -692,6 +692,7 @@ function loadNova({restore=false}={}){
 }
 
 async function openNova(){
+  if(S.config.novaPaused)return toast('NOVA временно закрыта на доработку.');
   try{
     const client=await loadNova();
     if(client)return await client.open();
@@ -3626,7 +3627,7 @@ async function toolsModal(){
     h('div',{class:'tools-hero'},h('img',{src:'/icons/icon.svg',alt:'',width:46,height:46}),h('div',{},h('small',{},'ВАШ LIMOCHAT'),h('h2',{},'Всё под рукой'),h('p',{},'Общение, подарки и ваши инструменты'))),
     h('label',{class:'tools-search-wrap'},icon('search'),search),
     h('p',{class:'tools-no-results',hidden:true},'Ничего не найдено. Попробуйте другое название.'),
-    group('Основное',row('community','Limochat Nova',openNova),cloudInviteAvailable?row('cloud','Ввести код Limo Cloud',cloudInviteModal):null,row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
+    group('Основное',!S.config.novaPaused?row('community','Limochat Nova',openNova):null,cloudInviteAvailable?row('cloud','Ввести код Limo Cloud',cloudInviteModal):null,row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
     group('Итоги года',row('star','Мой год в Limochat',()=>{modal.close();afterHistory(openYearRecap);})),
     group('Общение и развлечения',row('gamepad','Мини-игры',gamesHub),featureOn('bots')?row('bot','Мои боты',myBotsModal):null,row('eye','Анонимные послания'+(S.anonUnread?' · '+S.anonUnread:''),()=>anonInbox()),row('megaphone','Каталог каналов',popularChannelsModal),row('plus','Создать группу или канал',()=>{const r=V.menuBtn.getBoundingClientRect();createMenu(r.left,r.bottom);})),
     group('Подарки и подписка',row('coin','Лимоны · '+(S.me.coins??0),myGiftsModal),row('crown',planById(S.me.sub)?.name||'Подписки Limochat',subscriptionsModal),row('gift','Коллекционные подарки',openCollectibles),row('gift','Пригласить друзей',referralModal)),
