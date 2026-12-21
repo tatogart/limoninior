@@ -19,6 +19,34 @@ async function confirmOwner(req){
  return false;
 }
 function stillCurrent(req){const u=q('SELECT password_hash,deleted_at FROM users WHERE id=?').get(req.user.id);return u&&!u.deleted_at&&u.password_hash===req.user.password_hash&&!!q('SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?').get(req.session.id,req.user.id,now());}
+// Keep the sender record and shared messages when removing account access.
+export function deleteUserAccount(user,{actorId,ip,publicUser,authorize,preserveMessages=false}){
+ const uid=user.id;
+  if(q("SELECT 1 FROM chats WHERE owner_id=? AND type IN ('group','channel')").get(uid)||q('SELECT 1 FROM communities WHERE owner_id=?').get(uid)||q('SELECT 1 FROM bots WHERE owner_id=?').get(uid))return 'account_owns_resources';
+  if(q('SELECT 1 FROM family_links WHERE child=? OR parent=?').get(uid,uid))return 'account_family_linked';
+  const recipients=q('SELECT DISTINCT other.user_id FROM chat_members mine JOIN chat_members other ON mine.chat_id=other.chat_id WHERE mine.user_id=? AND other.user_id!=?').all(uid,uid).map(r=>r.user_id);
+  let profile={};try{profile=JSON.parse(user.profile_x||'{}');}catch{}
+  const personalFiles=[user.avatar,profile.cover,profile.track?.file,...(profile.playlists||[]).flatMap(list=>list.tracks.map(track=>track.file))].filter(x=>typeof x==='string');
+  const avatars=[...personalFiles.map(name=>({name})),...(preserveMessages?[]:q("SELECT m.name FROM media m JOIN chats c ON c.id=m.chat_id WHERE c.owner_id=? AND c.type='saved'").all(uid)),...q('SELECT file AS name FROM stories WHERE user_id=? AND file IS NOT NULL').all(uid)];
+  const changed=tx(()=>{
+   if(!authorize())return false;
+   // Keep a nameless sender record so other people's conversation history remains intact.
+   q(`UPDATE users SET google_sub=?,email='',username=NULL,name='Удалённый аккаунт',bio='',avatar=NULL,google_pic=NULL,password_hash=NULL,recovery_hash=NULL,password_change_required=0,banned=1,banned_until=0,ban_reason=NULL,muted_until=0,deleted_at=?,last_seen=0,verified=0,coins=0,sub_tier=NULL,sub_until=0,prefs='{}',profile_color=NULL,profile_x='{}',shown_role=NULL,shown_badge=NULL,referred_by=NULL WHERE id=?`).run('deleted:'+crypto.randomBytes(24).toString('hex'),now(),uid);
+   for(const table of ['sessions','push_subs','chat_members','community_members','user_rewards','staff_moderators'])q(`DELETE FROM ${table} WHERE user_id=?`).run(uid);
+   q('DELETE FROM family_invites WHERE parent=?').run(uid);
+   q('DELETE FROM stories WHERE user_id=?').run(uid);
+   q('DELETE FROM profile_views WHERE user_id=? OR viewer_id=?').run(uid,uid);
+   q('UPDATE collectible_listings SET active=0 WHERE seller_id=?').run(uid);
+   q('UPDATE collectible_items SET selected=0 WHERE user_id=?').run(uid);
+   if(!preserveMessages)q("DELETE FROM chats WHERE owner_id=? AND type='saved'").run(uid);
+   audit(actorId,ip,actorId===uid?'account_deleted':'admin_account_deleted',{userId:uid});return true;
+  });
+  if(!changed)return 'recent_login_required';
+  for(const file of avatars)try{deleteMediaFile(file.name);}catch{}
+  emitToUsers(recipients,'user',{...publicUser(q('SELECT * FROM users WHERE id=?').get(uid)),online:false,lastSeen:null,lastSeenHidden:true});
+  disconnectUser(uid);
+  return null;
+}
 export function registerAccountLifecycle(api,{publicUser,onRevoke=()=>{}}){
  const limiter=rateLimit({windowMs:15*60000,limit:20,standardHeaders:'draft-7',legacyHeaders:false});
  api.post('/me/recovery-code',requireAuth,limiter,async(req,res)=>{
@@ -48,29 +76,8 @@ export function registerAccountLifecycle(api,{publicUser,onRevoke=()=>{}}){
   res.set('Cache-Control','no-store');
   if(req.body?.confirmation!=='УДАЛИТЬ')return error(res,'delete_confirmation');
   if(!await confirmOwner(req))return error(res,req.user.password_hash?'bad_current_password':'recent_login_required',403);
-  const uid=req.user.id;
-  if(q("SELECT 1 FROM chats WHERE owner_id=? AND type IN ('group','channel')").get(uid)||q('SELECT 1 FROM communities WHERE owner_id=?').get(uid)||q('SELECT 1 FROM bots WHERE owner_id=?').get(uid))return error(res,'account_owns_resources',409);
-  if(q('SELECT 1 FROM family_links WHERE child=? OR parent=?').get(uid,uid))return error(res,'account_family_linked',409);
-  const recipients=q('SELECT DISTINCT other.user_id FROM chat_members mine JOIN chat_members other ON mine.chat_id=other.chat_id WHERE mine.user_id=? AND other.user_id!=?').all(uid,uid).map(r=>r.user_id);
-  let profile={};try{profile=JSON.parse(req.user.profile_x||'{}');}catch{}
-  const personalFiles=[req.user.avatar,profile.cover,profile.track?.file,...(profile.playlists||[]).flatMap(list=>list.tracks.map(track=>track.file))].filter(x=>typeof x==='string');
-  const avatars=[...personalFiles.map(name=>({name})),...q("SELECT m.name FROM media m JOIN chats c ON c.id=m.chat_id WHERE c.owner_id=? AND c.type='saved'").all(uid),...q('SELECT file AS name FROM stories WHERE user_id=? AND file IS NOT NULL').all(uid)];
-  const changed=tx(()=>{
-   if(!stillCurrent(req))return false;
-   // Keep a nameless sender record so other people's conversation history remains intact.
-   q(`UPDATE users SET google_sub=?,email='',username=NULL,name='Удалённый аккаунт',bio='',avatar=NULL,google_pic=NULL,password_hash=NULL,recovery_hash=NULL,banned=1,banned_until=0,ban_reason=NULL,muted_until=0,deleted_at=?,last_seen=0,verified=0,coins=0,sub_tier=NULL,sub_until=0,prefs='{}',profile_color=NULL,profile_x='{}',shown_role=NULL,shown_badge=NULL,referred_by=NULL WHERE id=?`).run('deleted:'+crypto.randomBytes(24).toString('hex'),now(),uid);
-   for(const table of ['sessions','push_subs','chat_members','community_members','user_rewards','staff_moderators'])q(`DELETE FROM ${table} WHERE user_id=?`).run(uid);
-   q('DELETE FROM family_invites WHERE parent=?').run(uid);
-   q('DELETE FROM stories WHERE user_id=?').run(uid);
-   q('DELETE FROM profile_views WHERE user_id=? OR viewer_id=?').run(uid,uid);
-   q('UPDATE collectible_listings SET active=0 WHERE seller_id=?').run(uid);
-   q('UPDATE collectible_items SET selected=0 WHERE user_id=?').run(uid);
-   q("DELETE FROM chats WHERE owner_id=? AND type='saved'").run(uid);
-   audit(uid,req.ip,'account_deleted');return true;
-  });
-  if(!changed)return error(res,'recent_login_required',403);
-  for(const file of avatars)try{deleteMediaFile(file.name);}catch{}
-  emitToUsers(recipients,'user',{...publicUser(q('SELECT * FROM users WHERE id=?').get(uid)),online:false,lastSeen:null,lastSeenHidden:true});
-  onRevoke(uid);destroySession(res);res.json({ok:true});disconnectUser(uid);
+  const failure=deleteUserAccount(req.user,{actorId:req.user.id,ip:req.ip,publicUser,authorize:()=>stillCurrent(req)});
+  if(failure)return error(res,failure,failure==='recent_login_required'?403:409);
+  onRevoke(req.user.id);destroySession(res);res.json({ok:true});
  });
 }

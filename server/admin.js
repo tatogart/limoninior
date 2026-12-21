@@ -1,3 +1,4 @@
+import { deleteUserAccount } from './account-lifecycle.js';
 import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
 import { registerDevAdmin } from './beyond/dev-admin.js';
 import { platform } from './moderation.js';
@@ -19,7 +20,7 @@ import { requireAuth, isAdminUser, hashPassword } from './auth.js';
 import { verifyTotp } from './totp.js';
 import { isOnline, disconnectUser, disconnectSession, sessionOnline, disconnectIp, emitToUser } from './realtime.js';
 import { banIp, unbanIp, listIpBans, userIps, normIp, validIp } from './ipban.js';
-import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage, revokePasswordResetAccess } from './api.js';
+import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage, revokePasswordResetAccess, publicUser } from './api.js';
 import { registerAdminPro } from './admin-pro.js';
 import { registerRewardsAdmin } from './rewards.js';
 import { planById } from '../public/js/catalog.js';
@@ -240,6 +241,38 @@ const passwordResetLimiter = rateLimit({
 });
 const resettablePasswordUser = user => !!user?.username && !user.deleted_at &&
   user.google_sub !== OFFICIAL_SUB && !String(user.google_sub).startsWith('bot:') && !isAdminUser(user);
+
+const manageableAccount = user => !!user && !user.deleted_at &&
+  user.google_sub !== OFFICIAL_SUB && !String(user.google_sub).startsWith('bot:') && !isAdminUser(user);
+
+admin.post('/users/:id/request-password', passwordResetLimiter, (req, res) => {
+  const user = targetUser(req, res);
+  if (!user) return;
+  if (!manageableAccount(user) || !user.email || String(user.google_sub).startsWith('local:') || user.password_hash) {
+    return res.status(400).json({ error: 'password_setup_unavailable' });
+  }
+  tx(() => {
+    q('UPDATE users SET password_change_required=1 WHERE id=?').run(user.id);
+    q('DELETE FROM sessions WHERE user_id=?').run(user.id);
+    audit(req.user.id, req.ip, 'admin_password_setup_requested', { userId: user.id });
+  });
+  revokePasswordResetAccess(user.id, user.username);
+  res.json({ ok: true });
+});
+
+admin.post('/users/:id/delete-account', (req, res) => {
+  const user = targetUser(req, res);
+  if (!user) return;
+  if (!manageableAccount(user)) return res.status(400).json({ error: 'cannot_delete_account' });
+  if (req.body?.confirmation !== 'УДАЛИТЬ') return res.status(400).json({ error: 'delete_confirmation' });
+  const failure = deleteUserAccount(user, {
+    actorId: req.user.id, ip: req.ip, publicUser, preserveMessages: true,
+    authorize: () => manageableAccount(q('SELECT * FROM users WHERE id=?').get(user.id)),
+  });
+  if (failure) return res.status(409).json({ error: failure });
+  revokePasswordResetAccess(user.id, user.username);
+  res.json({ ok: true });
+});
 
 admin.post('/users/:id/reset-password', passwordResetLimiter, async (req, res) => {
   const { requireChange } = req.body ?? {};

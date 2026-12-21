@@ -460,11 +460,37 @@ function passwordResetDialog(user) {
   const modal = openModal({ title: 'Сброс пароля', className: 'modal-small', body, onClose: () => body.replaceChildren() });
 }
 
+function deleteAccountDialog(user, onDeleted) {
+  const confirmation = h('input', { class: 'input', placeholder: 'УДАЛИТЬ', autocomplete: 'off', 'aria-label': 'Подтверждение удаления' });
+  const status = h('p', { class: 'field-hint bad', role: 'status' });
+  const submit = h('button', { type: 'submit', class: 'btn btn-danger', disabled: true }, 'Удалить аккаунт');
+  confirmation.addEventListener('input', () => { submit.disabled = confirmation.value !== 'УДАЛИТЬ'; });
+  const body = h('form', { class: 'stack', onsubmit: async event => {
+    event.preventDefault();
+    if (submit.disabled || confirmation.value !== 'УДАЛИТЬ') return;
+    submit.disabled = true;
+    confirmation.disabled = true;
+    try {
+      await api.post('/admin/users/' + user.id + '/delete-account', { confirmation: confirmation.value });
+      dialog.close();
+      toast('Аккаунт удалён');
+      onDeleted();
+    } catch (error) {
+      status.textContent = errorText(error);
+      confirmation.disabled = false;
+      submit.disabled = false;
+    }
+  } },
+  h('p', {}, 'Аккаунт ' + (user.username ? '@' + user.username : user.name) + ' потеряет доступ. Сообщения останутся под именем «Удалённый аккаунт».'),
+  h('label', { class: 'field' }, 'Введите УДАЛИТЬ для подтверждения', confirmation), status, submit);
+  const dialog = openModal({ title: 'Удалить аккаунт', className: 'modal-small', body });
+}
+
 async function dossier(id) {
   let d;
   try { d = await api.get(`/admin/users/${id}`); } catch (e) { return handle(e); }
   const u = d.user;
-  const protectedUser = u.isAdmin || u.official;
+  const protectedUser = u.isAdmin || u.official || u.deleted;
   const refresh = () => { closeTopModal(); setTimeout(() => dossier(id), 240); if (current === 'users') users(); };
   const post = (path, body, ok) => call(() => api.post(`/admin/users/${id}/${path}`, body), ok).then((r) => { if (r) refresh(); return r; });
   const choose = (anchor, items) => { const r = anchor.getBoundingClientRect(); contextMenu(r.left, r.bottom + 4, items); };
@@ -507,6 +533,14 @@ async function dossier(id) {
       { icon: 'trash', label: 'За последний час', onClick: () => purge(1) },
       { icon: 'trash', label: 'За сутки', onClick: () => purge(24) },
       { icon: 'trash', label: 'Все сообщения', danger: true, onClick: () => purge(0) }]), 'btn-danger-ghost'),
+    protectedUser || u.bot || !u.hasGoogle || u.hasPassword ? null : u.passwordSetupRequested
+      ? h('span', { class: 'pill' }, 'Установка пароля запрошена')
+      : btn('Запросить установку пароля…', async () => {
+        if (await confirmDialog('Завершить текущие сеансы и попросить пользователя создать пароль после входа через Google?', { ok: 'Запросить' })) {
+          await post('request-password', {}, 'Установка пароля запрошена');
+        }
+      }),
+    protectedUser || u.bot ? null : btn('Удалить аккаунт…', () => deleteAccountDialog(u, refresh), 'btn-danger-ghost'),
     protectedUser || u.bot || !u.username ? null : btn('Сбросить пароль…', () => passwordResetDialog(u)),
     protectedUser ? null : btn('Выкинуть со всех устройств', async () => { if (await confirmDialog(`Завершить все сеансы ${u.name}?`, { ok: 'Завершить' })) post('logout', {}, 'Сеансы завершены'); }),
     protectedUser || !u.username ? null : btn('Сбросить @', async () => { if (await confirmDialog(`Сбросить юзернейм @${u.username}?`, { ok: 'Сбросить' })) post('reset-username', {}, 'Сброшен'); }));

@@ -60,6 +60,35 @@ test('admin password reset enforces permissions, revokes sessions and supports b
   assert.equal(ordinary.status, 200);
   assert.ok(!ordinary.body.user.needsPasswordChange);
   assert.equal((await request('GET', '/chats', undefined, ordinary.cookie)).status, 200);
+
+  const google = await post('/auth/register', { username: 'googlefixtureqa', name: 'Google Fixture', password: fixturePassword() });
+  assert.equal(google.status, 200);
+  const gid = google.body.user.id;
+  const googleSession = db.prepare('SELECT * FROM sessions WHERE user_id=?').get(gid);
+  db.prepare("UPDATE users SET google_sub=?, email=?, password_hash=NULL, recovery_hash=NULL WHERE id=?")
+    .run('google-fixture-subject', 'fixture@example.test', gid);
+  const googlePath = '/admin/users/' + gid;
+  assert.equal((await post(googlePath + '/request-password', {}, ordinary.cookie)).status, 404);
+  assert.equal((await post(googlePath + '/request-password', {}, admin.cookie)).status, 200);
+  assert.equal((await request('GET', '/me', undefined, google.cookie)).status, 401);
+  // Model the session issued after a verified Google login without contacting Google.
+  db.prepare(`INSERT INTO sessions(token_hash,user_id,created_at,last_used,expires_at,auth_method)
+    VALUES(?,?,?,?,?,'google')`).run(googleSession.token_hash, gid, Date.now(), Date.now(), googleSession.expires_at);
+  assert.equal((await request('GET', '/me', undefined, google.cookie)).body.user.passwordSetup, true);
+  assert.equal((await request('GET', '/chats', undefined, google.cookie)).status, 403);
+  const personal = fixturePassword();
+  assert.equal((await post('/me/password', { password: personal }, google.cookie)).status, 200);
+  const googlePasswordLogin = await post('/auth/login', { username: 'googlefixtureqa', password: personal });
+  assert.equal(googlePasswordLogin.status, 200);
+  const chat = await post('/chats/private', { userId: target.body.user.id }, googlePasswordLogin.cookie);
+  const message = await post('/chats/' + chat.body.chat.id + '/messages', { text: 'History stays readable' }, googlePasswordLogin.cookie);
+  assert.equal(message.status, 200);
+  assert.equal((await post(googlePath + '/delete-account', {}, admin.cookie)).status, 400);
+  assert.equal((await post(googlePath + '/delete-account', { confirmation: 'УДАЛИТЬ' }, ordinary.cookie)).status, 404);
+  assert.equal((await post(googlePath + '/delete-account', { confirmation: 'УДАЛИТЬ' }, admin.cookie)).status, 200);
+  assert.equal((await request('GET', '/me', undefined, googlePasswordLogin.cookie)).status, 401);
+  assert.equal(db.prepare('SELECT name FROM users WHERE id=?').get(gid).name, 'Удалённый аккаунт');
+  assert.equal(db.prepare('SELECT text FROM messages WHERE id=? AND sender_id=?').get(message.body.message.id, gid).text, 'History stays readable');
  }finally{
   db?.close();server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});rmSync(dataDir,{recursive:true,force:true});
  }

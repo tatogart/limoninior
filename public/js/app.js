@@ -565,7 +565,7 @@ function renderRequiredPasswordChange() {
   } },
   h('img', { class: 'login-logo', src: '/icons/icon.svg', width: 72, height: 72, alt: '' }),
   h('h1', {}, 'Установите новый пароль'),
-  h('p', { class: 'login-sub' }, 'Поддержка сбросила пароль. Придумайте свой, чтобы открыть чаты.'),
+  h('p', { class: 'login-sub' }, S.me.passwordSetup ? 'Вход через Google подтверждён. Придумайте пароль для своего аккаунта.' : 'Поддержка сбросила пароль. Придумайте свой, чтобы открыть чаты.'),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Новый пароль'), pass),
   h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Повторите пароль'), repeat),
   status, submit, leave);

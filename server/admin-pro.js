@@ -133,7 +133,8 @@ export function registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notif
         ...userBrief(u), email: u.email, bio: u.bio, createdAt: u.created_at, lastSeen: u.last_seen, coins: u.coins,
         banned: !!u.banned, bannedUntil: u.banned_until, banReason: u.ban_reason, mutedUntil: u.muted_until > t ? u.muted_until : 0,
         isAdmin: isAdminUser(u), official: u.google_sub === OFFICIAL_SUB, bot: String(u.google_sub).startsWith('bot:'),
-        supporter: hasSupporter(u.id), hasPassword: !!u.password_hash, sub: plan?.id || null, subUntil: plan ? u.sub_until : 0,
+        supporter: hasSupporter(u.id), hasPassword: !!u.password_hash, hasGoogle: !!u.email && !String(u.google_sub).startsWith('local:'),
+        deleted: !!u.deleted_at, passwordSetupRequested: !!u.password_change_required && !u.password_hash, sub: plan?.id || null, subUntil: plan ? u.sub_until : 0,
         referredBy: u.referred_by ? userBrief(q('SELECT * FROM users WHERE id = ?').get(u.referred_by)) : null,
       },
       stats: {

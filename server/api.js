@@ -117,7 +117,7 @@ export function activePlan(u) {
 const fileLimitMB = (u) => activePlan(u)?.fileMB || FREE_FILE_MB;
 
 export function meUser(u) {
-  if (u.password_change_required) return { id: u.id, username: u.username, name: u.name, needsPasswordChange: true };
+  if (u.password_change_required) return { id: u.id, username: u.username, name: u.name, needsPasswordChange: true, passwordSetup: !u.password_hash };
   return {
     ...publicUser(u),
     online: true,
@@ -458,7 +458,7 @@ api.post('/auth/login', authLimiter, async (req, res) => {
 const desktopLogins=loginRequests();
 export function revokePasswordResetAccess(userId, username) {
   desktopLogins.revoke(userId);
-  failedLogins.delete(username.toLowerCase());
+  if (username) failedLogins.delete(username.toLowerCase());
   disconnectUser(userId);
 }
 api.post('/auth/desktop/start',authLimiter,(req,res)=>{

@@ -126,6 +126,8 @@ export const ERRORS = {
   password_change_required: 'Установите новый пароль, чтобы продолжить',
   temporary_password_reused: 'Придумайте пароль, отличный от временного',
   bad_password_reset_mode: 'Выберите режим сброса пароля',
+  password_setup_unavailable: 'Запрос доступен только аккаунтам Google без пароля',
+  cannot_delete_account: 'Этот аккаунт защищён от удаления',
   cannot_reset_password: 'Для этого аккаунта сброс пароля недоступен',
   password_reset_conflict: 'Пароль или аккаунт уже изменился. Откройте карточку заново',
   weak_password: 'Пароль должен быть не короче 8 символов',
