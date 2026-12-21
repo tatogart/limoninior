@@ -624,17 +624,12 @@ function startApp() {
   buildLayout();
   const explicitBeyondLink=location.pathname!=='/'||new URLSearchParams(location.search).has('chat');
   const requestedNova=new URLSearchParams(location.search).get('section')==='nova';
-  novaReady=loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).then(async()=>{
-    beyondClient?.dispose();
-    const {initBeyond}=await import('./beyond/client.js');
-    beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink&&!requestedNova,
-      addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,onRefresh:()=>{nodeCache.clear();if(S.current)renderMessages();},
-      openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
-      openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
-      onSearch:()=>afterHistory(()=>V.search.focus())});
-    if(S.current&&V.input){beyondClient?.attachComposer(curChat(),V.input);nodeCache.clear();renderMessages();}
-    if(requestedNova){if(beyondClient)await beyondClient.open();else toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке.','error');}
-  }).catch(()=>{});
+  loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).catch(error => {
+    console.error('Could not open chat link:', error);
+  }).then(() => requestedNova ? openNova() : loadNova({restore:!explicitBeyondLink})).catch(error => {
+    console.warn('NOVA initialization failed:', error);
+  });
+  checkVersion();
   try { connectSocket(); } catch (e) { console.error('Realtime initialization failed:',e.message); toast('Переписка загружена. Не удалось включить обновления в реальном времени.', 'error'); }
   maybeOfferPush();
   setInterval(() => { if (S.current) renderHeaderStatus(); }, 30_000);
@@ -672,11 +667,39 @@ function buildLayout() {
 
 let rootNavigationEpoch=0;
 let beyondClient=null;
-let novaReady=Promise.resolve();
+let novaLoading=null;
+function loadNova({restore=false}={}){
+  if(beyondClient)return Promise.resolve(beyondClient);
+  if(!novaLoading){
+    novaLoading=(async()=>{
+      const {initBeyond}=await import('./beyond/client.js');
+      beyondClient=await initBeyond({me:S.me,socket:S.socket,restore,
+        addNavigation:()=>V.navigation.add('hub','community','NOVA'),
+        getChats:()=>[...S.chats.values()],onNotice:toast,
+        onRefresh:()=>{nodeCache.clear();if(S.current)renderMessages();},
+        openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
+        openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
+        onSearch:()=>afterHistory(()=>V.search.focus())});
+      if(beyondClient&&S.current&&V.input){
+        beyondClient.attachComposer(curChat(),V.input);
+        nodeCache.clear();
+        renderMessages();
+      }
+      return beyondClient;
+    })().finally(()=>{novaLoading=null;});
+  }
+  return novaLoading;
+}
+
 async function openNova(){
-  await novaReady;
-  if(beyondClient)return beyondClient.open();
-  toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке или повторите после восстановления сети.','error');
+  try{
+    const client=await loadNova();
+    if(client)return await client.open();
+    toast('NOVA пока недоступна для этого аккаунта.','error');
+  }catch(error){
+    console.warn('NOVA could not open:',error);
+    toast('Не удалось открыть NOVA. Проверьте соединение и попробуйте ещё раз.','error');
+  }
 }
 
 function initRootNavigation(){
@@ -694,7 +717,7 @@ function navigateRoot(section){
   afterHistory(async()=>{
     if(epoch!==rootNavigationEpoch)return;
     let modal;
-    if(section==='hub')modal=await beyondClient?.open();
+    if(section==='hub')modal=await openNova();
     if(section==='profile')modal=await ownProfilePreview();
     if(section==='settings')modal=interfaceMode(S.settings)==='legacy'?settingsModal():openSettingsHome();
     if(section==='contacts')modal=openContacts();
@@ -3607,7 +3630,7 @@ async function toolsModal(){
     group('Итоги года',row('star','Мой год в Limochat',()=>{modal.close();afterHistory(openYearRecap);})),
     group('Общение и развлечения',row('gamepad','Мини-игры',gamesHub),featureOn('bots')?row('bot','Мои боты',myBotsModal):null,row('eye','Анонимные послания'+(S.anonUnread?' · '+S.anonUnread:''),()=>anonInbox()),row('megaphone','Каталог каналов',popularChannelsModal),row('plus','Создать группу или канал',()=>{const r=V.menuBtn.getBoundingClientRect();createMenu(r.left,r.bottom);})),
     group('Подарки и подписка',row('coin','Лимоны · '+(S.me.coins??0),myGiftsModal),row('crown',planById(S.me.sub)?.name||'Подписки Limochat',subscriptionsModal),row('gift','Коллекционные подарки',openCollectibles),row('gift','Пригласить друзей',referralModal)),
-    group('Приложение',S.me.betaAccess?row('sparkles','Бета-сервер',()=>navigate('/beta')):null,row('moon','Сменить светлую / тёмную тему',()=>{S.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';saveSettings();}),row('sparkles','Сотрудничество',()=>window.open('/partners','_blank','noopener')),row('megaphone','Новости Limochat',async()=>{try{const r=await api.get('/news/channel');if(r.chat){upsertChat(r.chat);renderChatList();openChat(r.chat.id);}else openChannel(r.channel);}catch(e){toast(errorText(e),'error');}}),row('info','Справка',()=>window.open('/help','_blank','noopener')),!isStandalone()?row('download','Установить приложение',installApp):null,(S.me.isModerator||S.me.isAdmin)?row('shield','Модерация',moderatorPanel):null,row('logout','Выйти из аккаунта',async()=>{if(await confirmDialog('Выйти из аккаунта на этом устройстве?',{ok:'Выйти',danger:true}))logout();})))});
+    group('Приложение',row('download','Проверить обновления',()=>checkVersion({manual:true})),S.me.betaAccess?row('sparkles','Бета-сервер',()=>navigate('/beta')):null,row('moon','Сменить светлую / тёмную тему',()=>{S.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';saveSettings();}),row('sparkles','Сотрудничество',()=>window.open('/partners','_blank','noopener')),row('megaphone','Новости Limochat',async()=>{try{const r=await api.get('/news/channel');if(r.chat){upsertChat(r.chat);renderChatList();openChat(r.chat.id);}else openChannel(r.channel);}catch(e){toast(errorText(e),'error');}}),row('info','Справка',()=>window.open('/help','_blank','noopener')),!isStandalone()?row('download','Установить приложение',installApp):null,(S.me.isModerator||S.me.isAdmin)?row('shield','Модерация',moderatorPanel):null,row('logout','Выйти из аккаунта',async()=>{if(await confirmDialog('Выйти из аккаунта на этом устройстве?',{ok:'Выйти',danger:true}))logout();})))});
   search.addEventListener('input',()=>{const query=search.value.trim().toLocaleLowerCase('ru');let count=0;for(const group of modal.dialog.querySelectorAll('.tools-group')){let visible=0;for(const row of group.querySelectorAll('.tools-row')){row.hidden=!row.textContent.toLocaleLowerCase('ru').includes(query);if(!row.hidden)visible++;}group.hidden=!visible;count+=visible;}modal.dialog.querySelector('.tools-no-results').hidden=!!count;});
   return modal;
 }
