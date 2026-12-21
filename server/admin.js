@@ -1,3 +1,4 @@
+import { saveSteamKey, steamKeyStatus } from './steam-key.js';
 import { deleteUserAccount } from './account-lifecycle.js';
 import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
 import { registerDevAdmin } from './beyond/dev-admin.js';
@@ -97,6 +98,18 @@ admin.post('/lock', (req, res) => {
 });
 
 admin.use(elevated);
+
+admin.get('/integrations/steam', (_req, res) => res.json(steamKeyStatus()));
+admin.post('/integrations/steam', (req, res) => {
+  try {
+    if (!saveSteamKey(req.body?.key)) return res.status(400).json({ error: 'bad_steam_key' });
+  } catch {
+    return res.status(500).json({ error: 'steam_key_not_saved' });
+  }
+  audit(req.user.id, req.ip, 'admin_steam_key_updated');
+  res.json(steamKeyStatus());
+});
+
 registerDevAdmin(admin,{db,config,platform,audit});
 admin.get('/maintenance/cleanup',(req,res)=>res.json({last:Number(kvGet('housekeeping:last')||0),result:JSON.parse(kvGet('housekeeping:result')||'null')}));
 registerModeratorAdmin(admin,{pushMe});

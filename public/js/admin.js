@@ -837,7 +837,7 @@ async function broadcast() {
 // ================================================================ platform
 
 async function platformPage() {
-  const [{ platform: p, features }, seller] = await Promise.all([api.get('/admin/platform'), api.get('/admin/settings')]);
+  const [{ platform: p, features }, seller, steam] = await Promise.all([api.get('/admin/platform'), api.get('/admin/settings'), api.get('/admin/integrations/steam')]);
   const save = async (patch, ok) => { if (await call(() => api.post('/admin/platform', patch), ok)) platformPage(); };
   const toggle = (label, sub, on, onChange, danger) => h('label', { class: `tg-row ${danger && on ? 'danger' : ''}` },
     h('div', { class: 'grow' }, h('b', {}, label), h('span', {}, sub)),
@@ -854,6 +854,25 @@ async function platformPage() {
     wordIn.value = '';
     drawWords();
   });
+  const steamKey = h('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: false,
+    maxLength: 64, required: true, 'aria-label': 'Steam Web API Key', placeholder: 'Steam Web API Key' });
+  const steamStatus = h('p', { class: 'muted small', role: 'status' },
+    steam.configured ? 'Ключ сохранён' : 'Ключ не добавлен');
+  const saveSteam = h('button', { type: 'submit', class: 'btn btn-primary' },
+    steam.configured ? 'Заменить ключ' : 'Сохранить ключ');
+  const steamForm = h('form', { class: 'stack', onsubmit: async event => {
+    event.preventDefault();
+    if (saveSteam.disabled) return;
+    saveSteam.disabled = true;
+    try {
+      const result = await call(() => api.post('/admin/integrations/steam', { key: steamKey.value.trim() }), 'Ключ Steam сохранён');
+      if (result?.configured) {
+        steamKey.value = '';
+        steamStatus.textContent = 'Ключ сохранён';
+        saveSteam.textContent = 'Заменить ключ';
+      }
+    } finally { saveSteam.disabled = false; }
+  } }, steamStatus, steamKey, saveSteam);
   const sellerIn = h('input', { class: 'input', placeholder: 'юзернейм продавца', value: seller.sellerUsername });
   set(
     card('Режимы', h('div', { class: 'tg-list' },
@@ -861,6 +880,7 @@ async function platformPage() {
       toggle('Технические работы', 'Писать могут только админы, у всех вверху висит плашка «Технические работы».', p.maintenance, (v) => save({ maintenance: v }, v ? 'Режим техработ включён' : 'Режим техработ выключен'), true))),
     card('Функции', h('div', { class: 'tg-list' }, ...Object.entries(features).map(([k, label]) =>
       toggle(label, p.features[k] ? 'Включено' : 'Выключено у всех', p.features[k], (v) => save({ features: { [k]: v } }, `${label}: ${v ? 'включено' : 'выключено'}`))))),
+    card('Steam', steamForm),
     card('Стоп-слова', h('div', { class: 'stack' },
       h('p', { class: 'muted small' }, 'Эти слова в новых сообщениях автоматически заменяются звёздочками. Можно вводить через запятую.'),
       wordIn, wordsEl,
@@ -973,7 +993,7 @@ const ACTIONS = {
   admin_channel_verify: 'Канал верифицирован', admin_channel_unverify: 'Снята галочка канала', admin_channel_reject: 'Заявка отклонена', admin_channel_delete: 'Админ удалил канал',
   admin_coins: 'Начислены лимоны', admin_broadcast: 'Рассылка', admin_update_request: 'Запрос обновления', admin_mute: 'Запрет писать', admin_unmute: 'Снят запрет писать',
   admin_dm: 'Личное сообщение от админа', admin_purge: 'Удалены сообщения пользователя', admin_report: 'Решена жалоба', admin_community_delete: 'Удалено сообщество',
-  admin_platform: 'Настройки платформы', admin_backup: 'Скачана резервная копия', admin_audit_export: 'Выгрузка журнала', community_create: 'Создано сообщество', community_delete: 'Удалено сообщество',
+  admin_steam_key_updated: 'Обновлён ключ Steam', admin_platform: 'Настройки платформы', admin_backup: 'Скачана резервная копия', admin_audit_export: 'Выгрузка журнала', community_create: 'Создано сообщество', community_delete: 'Удалено сообщество',
 };
 const ALARM = new Set(['login_failed', 'admin_unlock_failed', 'admin_denied', 'admin_totp_ratelimited', 'csrf_block', 'login_banned']);
 

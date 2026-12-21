@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
+import { steamKey } from './steam-key.js';
 import { db, q, tx, now, blockedBetween } from './db.js';
 
 const endpoint = 'https://steamcommunity.com/openid/login';
@@ -54,7 +55,7 @@ async function verifiedSteamId(query, expectedReturn, fetcher = fetch) {
 
 async function steamApi(path, params) {
   const url = new URL(path, 'https://api.steampowered.com/');
-  url.search = new URLSearchParams({ key: config.steamApiKey, ...params });
+  url.search = new URLSearchParams({ key: steamKey(), ...params });
   const result = await fetch(url, { signal: AbortSignal.timeout(6000), redirect: 'error' });
   if (!result.ok) throw new Error('steam_unavailable');
   return result.json();
@@ -84,13 +85,12 @@ export function registerSteam(api) {
     windowMs: 60_000, limit: 18, keyGenerator: req => String(req.user.id),
     standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'too_many_attempts' },
   });
-  const enabled = !!config.steamApiKey;
   api.get('/steam/me', (req, res) => {
     const link = eligible(req.user.id);
-    res.json({ enabled, linked: !!link, visible: !!link?.visible });
+    res.json({ enabled: !!steamKey(), linked: !!link, visible: !!link?.visible });
   });
   api.post('/steam/link', limiter, (req, res) => {
-    if (!enabled) return res.status(503).json({ error: 'steam_unavailable' });
+    if (!steamKey()) return res.status(503).json({ error: 'steam_unavailable' });
     if (eligible(req.user.id)) return res.status(409).json({ error: 'steam_already_linked' });
     const state = randomBytes(24).toString('base64url');
     q(`INSERT INTO steam_link_requests(session_id,state,expires_at) VALUES(?,?,?)
@@ -107,7 +107,7 @@ export function registerSteam(api) {
   api.get('/steam/callback', limiter, async (req, res) => {
     const fail = () => res.redirect(303, '/?server=main&steam=failed');
     const { state } = req.query;
-    if (!enabled || typeof state !== 'string' || !/^[\w-]{32}$/.test(state)) return fail();
+    if (!steamKey() || typeof state !== 'string' || !/^[\w-]{32}$/.test(state)) return fail();
     const pending = q('SELECT 1 FROM steam_link_requests WHERE session_id=? AND state=? AND expires_at>?')
       .get(req.session.id, state, now());
     if (!pending) return fail();
@@ -146,7 +146,7 @@ export function registerSteam(api) {
 
   api.get('/users/:id/steam', limiter, async (req, res) => {
     const uid = Number(req.params.id), viewer = req.user.id;
-    const link = enabled && visibleLink(viewer, uid);
+    const link = steamKey() && visibleLink(viewer, uid);
     if (!link) return res.json({ profile: null });
     let displayName = 'Steam', avatar = null;
     try {
@@ -161,7 +161,7 @@ export function registerSteam(api) {
   });
   api.get('/users/:id/steam/common', limiter, async (req, res) => {
     const uid = Number(req.params.id), viewer = req.user.id;
-    const link = enabled && visibleLink(viewer, uid);
+    const link = steamKey() && visibleLink(viewer, uid);
     const own = eligible(viewer);
     if (!link || !own || uid === viewer) return res.status(404).json({ error: 'not_found' });
     try {

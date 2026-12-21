@@ -1,15 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 test('Steam verification pins the provider and callback; common games use unique app IDs', async () => {
   const temp = mkdtempSync(path.join(tmpdir(), 'limo-steam-'));
   process.env.DATA_DIR = temp;
+  process.env.STEAM_WEB_API_KEY = '';
   const { db } = await import('../server/db.js');
   const { commonSteamGames, verifiedSteamId } = await import('../server/steam.js');
   try {
+    const { saveSteamKey, steamKey, steamKeyStatus } = await import('../server/steam-key.js');
+    assert.deepEqual(steamKeyStatus(), { configured: false });
+    assert.equal(saveSteamKey('invalid'), false);
+    const fixtureKey = randomBytes(16).toString('hex');
+    assert.equal(saveSteamKey(fixtureKey), true);
+    assert.ok(steamKey() === fixtureKey);
+    assert.deepEqual(steamKeyStatus(), { configured: true });
+    assert.equal(statSync(path.join(temp, '.steam-web-api-key')).mode & 0o777, 0o600);
+    const reloaded = await import('../server/steam-key.js?reload');
+    assert.ok(reloaded.steamKey() === fixtureKey);
     const steamId = '76561198000000000';
     const endpoint = 'https://steamcommunity.com/openid/login';
     const destination = 'https://limo.example.test/api/steam/callback?state=fixture';

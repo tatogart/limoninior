@@ -43,6 +43,8 @@ export const api = {
 };
 
 export const ERRORS = {
+  bad_steam_key: 'Введите Steam Web API Key из 32 шестнадцатеричных символов',
+  steam_key_not_saved: 'Сервер не смог сохранить ключ Steam',
   steam_unavailable: 'Steam сейчас недоступен. Попробуй позже.',
   steam_already_linked: 'Steam уже привязан к этому аккаунту.',
  bad_poll:'Введите вопрос и от 2 до 10 разных вариантов ответа.',
