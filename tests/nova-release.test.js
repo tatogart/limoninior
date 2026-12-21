@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
 import {backupInstallation,activateInstallation,rollbackInstallation,readEnvironment,healthInstallation,withdrawInstallation,activateReleasedNova} from '../scripts/nova-release.mjs';
+import { compactBackups } from '../scripts/release-backups.mjs';
 import http from 'node:http';
 
 function fixture(){
@@ -39,8 +40,7 @@ test('Nova backup rehearses migrations and activation preserves existing setting
   assert.equal(fs.readFileSync(path.join(backup,'installation/data/media/original'),'utf8'),'original media');
   let db=new DatabaseSync(path.join(backup,'installation/data/limoninior.db'));
   assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='beyond_migrations'").get().n,0);db.close();
-  db=new DatabaseSync(path.join(backup,'migration-test.db'));
-  assert.equal(db.prepare('SELECT count(*) n FROM beyond_migrations').get().n,4);db.close();
+  assert.equal(fs.existsSync(path.join(backup,'migration-test.db')),false);
   activateInstallation(f.app);
   db=new DatabaseSync(path.join(f.app,'data/limoninior.db'));
   const platform=JSON.parse(db.prepare("SELECT value FROM kv WHERE key='platform'").get().value);
@@ -126,5 +126,42 @@ test('main NOVA resumes the withdrawn release once and honors later emergency st
   assert.equal(readEnvironment(f.app).BEYOND_DISABLED,'0');
   assert.equal(readEnvironment(f.app).BEYOND_BETA_ONLY,'0');
   assert.deepEqual(activateReleasedNova(f.app),{activated:true});
+ }finally{f.clean();}
+});
+
+test('backup deduplication reuses identical bytes without linking live files or databases', () => {
+ const f=fixture();
+ try{
+  const source=path.join(f.app,'data/media/original');
+  fs.utimesSync(source, 100, 100);
+  const first=backupInstallation(f.app,'first');
+  const second=backupInstallation(f.app,'second');
+  const archived=directory=>path.join(directory,'installation/data/media/original');
+  const inode=file=>fs.statSync(file).ino;
+  assert.equal(inode(archived(first)),inode(archived(second)));
+  assert.notEqual(inode(source),inode(archived(first)));
+  const archivedDb=directory=>path.join(directory,'installation/data/limoninior.db');
+  assert.notEqual(inode(archivedDb(first)),inode(archivedDb(second)));
+
+  const independent=archived(second)+'.copy';
+  fs.copyFileSync(archived(second),independent);
+  fs.utimesSync(independent,fs.statSync(archived(first)).atime,fs.statSync(archived(first)).mtime);
+  fs.renameSync(independent,archived(second));
+  assert.notEqual(inode(archived(first)),inode(archived(second)));
+  const rehearsal=path.join(first,'migration-test.db');
+  fs.copyFileSync(archivedDb(first),rehearsal);
+  const compacted=compactBackups(path.join(f.root,'limoninior-backups'),f.app);
+  assert.ok(compacted.linked>=1);
+  assert.equal(compacted.temporaryCopies,1);
+  assert.ok(!fs.existsSync(rehearsal) && fs.existsSync(archivedDb(first)));
+  assert.equal(inode(archived(first)),inode(archived(second)));
+
+  const originalTime=fs.statSync(source).mtime;
+  fs.writeFileSync(source,'edited media!!');
+  fs.utimesSync(source,originalTime,originalTime);
+  const third=backupInstallation(f.app,'third');
+  assert.notEqual(inode(archived(second)),inode(archived(third)));
+  assert.equal(fs.readFileSync(archived(first),'utf8'),'original media');
+  assert.equal(fs.readFileSync(archived(third),'utf8'),'edited media!!');
  }finally{f.clean();}
 });

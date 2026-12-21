@@ -5,7 +5,7 @@ const button = (text, action) => h('button', { type: 'button', class: 'btn btn-g
 const row = (title, subtitle, glyph = 'gamepad') => h('div', { class: 'pf-row' }, icon(glyph),
   h('div', {}, h('div', { class: 'row-main' }, title), h('div', { class: 'row-sub' }, subtitle)));
 
-function manageSteam(refresh) {
+export function manageSteam(refresh = () => {}) {
   const body = h('div', { class: 'stack' }, h('p', { role: 'status' }, 'Загрузка…'));
   const dialog = openModal({ title: 'Steam', body, className: 'modal-small' });
   const render = async () => {

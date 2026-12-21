@@ -1,3 +1,4 @@
+import { compactBackups, completeBackups, copyInstallation } from './release-backups.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -63,15 +64,25 @@ export function backupInstallation(app,revision='unknown'){
  fs.mkdirSync(root,{recursive:true,mode:0o700});
  check(fs.realpathSync(root)===root,'symlink_backup_root');
  fs.chmodSync(root,0o700);
- const backup=fs.mkdtempSync(path.join(root,'nova-'));fs.chmodSync(backup,0o700);
- open(filename,db=>{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');integrity(db);});
- // Caller stops the service BEFORE backup. This includes DB, media, .env and dependencies.
- fs.cpSync(app,path.join(backup,'installation'),{recursive:true,preserveTimestamps:true,verbatimSymlinks:true});
- fs.copyFileSync(path.join(backup,'installation/data/limoninior.db'),path.join(backup,'migration-test.db'));
- open(path.join(backup,'migration-test.db'),migrate);
- const envStat=fs.statSync(path.join(app,'.env'));
- fs.writeFileSync(path.join(backup,'manifest.json'),JSON.stringify({app,revision,envUid:envStat.uid,envGid:envStat.gid,envMode:envStat.mode&0o777,complete:true}),{mode:0o600});
- return backup;
+ try { compactBackups(root,app); }
+ catch { console.warn('Could not compact older backups; existing copies were retained.'); }
+ const previous=completeBackups(root,app).at(-1);
+ const backup=fs.mkdtempSync(path.join(root,'nova-'));
+ try{
+  fs.chmodSync(backup,0o700);
+  open(filename,db=>{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');integrity(db);});
+  copyInstallation(app,path.join(backup,'installation'),previous);
+  const rehearsal=path.join(backup,'migration-test.db');
+  fs.copyFileSync(path.join(backup,'installation/data/limoninior.db'),rehearsal,fs.constants.COPYFILE_FICLONE);
+  open(rehearsal,migrate);
+  fs.rmSync(rehearsal);
+  const envStat=fs.statSync(path.join(app,'.env'));
+  fs.writeFileSync(path.join(backup,'manifest.json'),JSON.stringify({app,revision,envUid:envStat.uid,envGid:envStat.gid,envMode:envStat.mode&0o777,complete:true}),{mode:0o600});
+  return backup;
+ }catch(error){
+  fs.rmSync(backup,{recursive:true,force:true});
+  throw error;
+ }
 }
 export function activateInstallation(app){
  const {filename,env}=installation(app);
