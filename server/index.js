@@ -1,5 +1,6 @@
 import {miniAppApi} from './beyond/dev-sdk.js';
 import {betaRouter,betaGrant,requireBeta,setBetaNotifier,preferredClient,rememberClient} from './beta.js';
+import { retireIsraelFlag } from './retire-israel-flag.js';
 import {startHousekeeping} from './housekeeping.js';
 import http from 'node:http';
 import path from 'node:path';
@@ -16,6 +17,7 @@ import { serveMedia } from './media.js';
 import { initRealtime } from './realtime.js';
 import { ipBanGuard } from './ipban.js';
 
+retireIsraelFlag();
 setBetaNotifier(pushMe);
 const app = express();
 startHousekeeping();

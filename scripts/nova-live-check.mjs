@@ -13,6 +13,9 @@ for(let attempt=0;attempt<36;attempt++){
     assert.match(config.clientBuild,/^[a-f0-9]{16}$/);
     assert.equal(config.novaPaused,true,'NOVA pause must be active in production');
     assert.equal(config.novaPublic,false,'NOVA must be unavailable during the pause');
+    const catalog=await fetch(origin+'js/catalog.js?v='+config.clientBuild,{signal:AbortSignal.timeout(5000)});
+    assert.equal(catalog.status,200);
+    assert.ok(!(await catalog.text()).includes('israel-flag'),'Retired gift must be absent from the catalog');
     const redeem=await fetch(origin+'api/beyond/cloud-invites/redeem',{method:'POST',headers:{origin:origin.slice(0,-1),'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});
     assert.equal(redeem.status,401,'Cloud invite redemption must require authentication');
     const gated=await fetch(origin+'api/beyond/status',{signal:AbortSignal.timeout(5000)});
