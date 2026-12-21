@@ -161,6 +161,7 @@ const SECTIONS = [
   ['live', 'Пульс', 'live'],
   ['reports', 'Жалобы', 'warning'],
   ['team', 'Заявки в команду', 'user'],
+  ['nova', 'Nova', 'sparkles'],
   ['cloud', 'Коды Cloud', 'cloud'],
   ['beta', 'Закрытая бета', 'sparkles'],
   ['users', 'Пользователи', 'user'],
@@ -236,7 +237,7 @@ function route() {
   V.title.textContent = SECTIONS.find((s) => s[0] === sec)[1];
   V.main.replaceChildren(spinner());
   window.scrollTo(0, 0);
-  const render = { cloud:()=>set(betaAdmin({onError:handle,cloud:true})), beta:()=>set(betaAdmin({onError:handle})), team:()=>set(teamApplications({onError:handle})), overview, live, reports, users, channels, communities, rewards: rewardsPage, collectibles:async()=>set(await collectibleSettings()), broadcast, platform: platformPage, security, server, audit }[sec];
+  const render = { cloud:()=>set(betaAdmin({onError:handle,cloud:true})), beta:()=>set(betaAdmin({onError:handle})), team:()=>set(teamApplications({onError:handle})), overview, live, reports, users, channels, communities, rewards: rewardsPage, collectibles:async()=>set(await collectibleSettings()), broadcast, nova: novaPage, platform: platformPage, security, server, audit }[sec];
   Promise.resolve(render(arg)).catch(handle);
 }
 window.addEventListener('hashchange', () => { if (V.main) { closeTopModal(); route(); } });
@@ -766,6 +767,39 @@ async function broadcast() {
 }
 
 // ================================================================ platform
+
+async function novaPage() {
+  const status = await api.get('/admin/nova/status');
+  if (current !== 'nova') return;
+  const { policy } = status;
+  const warnings = [];
+  if (policy.disabled) warnings.push('Nova остановлена на сервере: BEYOND_DISABLED=1. Переключатели модулей не отменяют аварийную остановку.');
+  if (!policy.schemaEnabled) warnings.push('Схема Nova выключена: BEYOND_SCHEMA_ENABLED должен быть 1 после подготовки базы.');
+  if (status.schemaError) warnings.push('Проверка миграций Nova завершилась ошибкой. Проверьте журнал сервера перед повторной установкой.');
+  else if (!status.schemaReady) warnings.push('Миграции Nova не завершены. Обновите установленную версию сервера.');
+  if (policy.betaOnly) warnings.push('Доступ разрешён только участникам беты: для основного сервера нужен BEYOND_BETA_ONLY=0.');
+  if (policy.percent < 100) warnings.push(`Охват Nova: ${policy.percent}%. Остальным аккаунтам нужен тестовый доступ.`);
+  const modules = status.modules.map(({ key, label, enabled }) => {
+    const input = h('input', { type: 'checkbox', class: 'tg', checked: enabled, 'aria-label': label,
+      onchange: async () => {
+        input.disabled = true;
+        const saved = await call(() => api.post('/admin/platform', { features: { [key]: input.checked } }), 'Настройки Nova сохранены');
+        input.disabled = false;
+        if (saved) novaPage().catch(handle);
+        else input.checked = enabled;
+      } });
+    return h('label', { class: 'tg-row' },
+      h('div', { class: 'grow' }, h('b', {}, label), h('span', {}, enabled ? 'Модуль включён' : 'Модуль выключен')), input);
+  });
+  set(
+    card('Доступность Nova', h('div', { class: 'stack' },
+      ...(warnings.length ? warnings.map(text => h('p', { class: 'muted small' }, text)) : [h('p', {}, 'Сервер готов к Nova на основном клиенте. Доступ определяют переключатели модулей ниже.')]),
+      h('button', { class: 'btn btn-ghost', onclick: () => novaPage().catch(handle) }, 'Проверить снова'))),
+    card('Модули Nova', h('div', { class: 'tg-list' }, ...modules)),
+    card('Limo Cloud', h('div', { class: 'stack' },
+      h('p', { class: 'muted small' }, 'Cloud открывается только после активации выданного вами кода. Включение модуля сохраняет это ограничение.'),
+      h('button', { class: 'btn btn-primary', onclick: () => go('cloud') }, 'Коды Cloud'))));
+}
 
 async function platformPage() {
   const [{ platform: p, features }, seller] = await Promise.all([api.get('/admin/platform'), api.get('/admin/settings')]);

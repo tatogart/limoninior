@@ -24,8 +24,8 @@ const list = (v) => (v || '').split(',').map((s) => s.trim().toLowerCase()).filt
 
 export const config = {
   root,
-  // Withdrawn public release: keep development branch and user data intact.
-  beyond: readBeyondPolicy(isProd?{...env,BEYOND_DISABLED:'1'}:env),
+  // The release installer configures rollout; honor the explicit emergency stop.
+  beyond: readBeyondPolicy(env),
   cloud: readCloudConfig(env),
   miniapps:readMiniAppConfig(env),
   translation:readTranslationConfig(env),
