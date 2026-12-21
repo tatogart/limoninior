@@ -18,3 +18,10 @@ Object.assign(translations,{
 });
 
 translations['Снять выделение']='Clear selection';
+
+Object.assign(translations, {
+ 'Разделы NOVA':'NOVA sections',
+ 'Настроить':'Customize',
+ 'Раскладка':'Layout',
+ 'Добавьте виджеты на главный экран':'Add widgets to your home screen',
+});

@@ -6,3 +6,304 @@
 .beyond-composer-tools{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px;background:var(--bg-2,var(--back));flex-shrink:0}.beyond-composer-tools .beyond-button{font-size:12px;padding:5px 10px;min-height:32px}.beyond-translation{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere;padding:14px}.beyond-auto-translation{border-top:1px solid var(--border,var(--edge));margin-top:8px;padding-top:8px;white-space:pre-wrap}.beyond-auto-translation small{font-size:11px;opacity:.8}.beyond-auto-translation+.beyond-button{min-height:28px;font-size:11px;padding:4px 8px}
 
 :root[data-motion=reduced] .beyond-widget{animation:none;backdrop-filter:none}
+
+/* NOVA uses the same palette and controls as the messenger shell. */
+.beyond-screen {
+  --nova-surface: color-mix(in srgb, var(--bg) 88%, var(--accent) 12%);
+  --nova-stroke: color-mix(in srgb, var(--border-strong) 72%, var(--accent) 28%);
+  --nova-tint: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
+  --nova-accent-text: color-mix(in srgb, var(--accent) 62%, var(--text));
+  background: var(--bg);
+}
+
+.beyond-hub {
+  padding: clamp(14px, 3vw, 30px);
+}
+
+.beyond-hub [hidden] {
+  display: none;
+}
+
+.beyond-hub .beyond-button,
+.beyond-hub :is(select, input:not([type=checkbox],[type=radio],[type=file]), textarea) {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.beyond-hub :is(input:not([type=checkbox],[type=radio],[type=file]), textarea) {
+  padding: 10px 12px;
+}
+
+.beyond-hub select {
+  padding: 9px 36px 9px 12px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-2) 50%),
+    linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-position: right 17px center, right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.beyond-hub input:is([type=checkbox],[type=radio]),
+.beyond-hub progress {
+  accent-color: var(--accent);
+}
+
+.beyond-hub .beyond-button {
+  transition: background-color .18s var(--ease), border-color .18s var(--ease);
+}
+
+.beyond-hub .beyond-button:not(:disabled):hover,
+.beyond-hub .beyond-entry:hover {
+  border-color: var(--nova-stroke, var(--border-strong));
+  background: var(--nova-tint, var(--hover));
+}
+
+.beyond-hub :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.nova-home {
+  display: grid;
+  gap: clamp(12px, 2vw, 20px);
+}
+
+.nova-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--nova-stroke);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 68%),
+    linear-gradient(135deg, var(--nova-tint), var(--bg-2) 76%);
+}
+
+.nova-identity,
+.nova-actions,
+.nova-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nova-identity > div:last-child {
+  min-width: 0;
+}
+
+.nova-identity p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.nova-greeting {
+  margin: 0;
+  font-size: clamp(19px, 3.2vw, 32px);
+  letter-spacing: -.025em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.nova-actions,
+.nova-shortcuts {
+  flex-wrap: wrap;
+}
+
+.nova-home .nova-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.nova-home .nova-action .ic,
+.nova-account-stats .ic {
+  width: 18px;
+  height: 18px;
+}
+
+.nova-home .nova-primary,
+.nova-home .nova-primary:not(:disabled):hover {
+  color: var(--nova-accent-text);
+  border-color: var(--nova-stroke);
+  background: var(--nova-tint);
+  font-weight: 650;
+}
+
+.nova-layout-controls {
+  margin: 0;
+  padding: 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.nova-layout-controls > label {
+  min-width: 0;
+}
+
+.nova-layout-controls > input {
+  flex: 1 1 155px;
+}
+
+.nova-home .beyond-notice {
+  min-height: auto;
+  margin: 0;
+}
+
+.nova-home .beyond-notice:empty {
+  display: none;
+}
+
+.nova-home .beyond-widget {
+  background: var(--bg-2);
+  border-color: var(--border);
+  border-radius: 22px;
+  backdrop-filter: none;
+}
+
+.nova-home .beyond-widget header {
+  margin-bottom: 12px;
+}
+
+.nova-widget-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  color: var(--nova-accent-text);
+  background: var(--nova-tint);
+}
+
+.nova-widget-icon .ic {
+  width: 19px;
+  height: 19px;
+}
+
+.nova-home .beyond-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+}
+
+.nova-entry-text {
+  min-width: 0;
+}
+
+.nova-entry-text :is(strong,small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nova-entry-text strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.nova-unread {
+  min-width: 24px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--nova-tint);
+  color: var(--nova-accent-text);
+  font-size: 12px;
+  text-align: center;
+}
+
+.nova-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+}
+
+.nova-account-stats {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.nova-account-stats div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.nova-account-stats dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-2);
+}
+
+.nova-account-stats dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.nova-home .beyond-update {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.nova-empty {
+  grid-column: 1 / -1;
+  padding: 26px 12px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.beyond-hub .beyond-file {
+  background: var(--bg-2);
+  border-color: var(--border);
+}
+
+@media (max-width: 700px) {
+  .nova-hero {
+    border-radius: 18px;
+  }
+
+  .nova-actions {
+    width: 100%;
+  }
+
+  .nova-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beyond-hub .beyond-button {
+    transition: none;
+  }
+}
+
+:root[data-motion=reduced] .beyond-hub .beyond-button {
+  transition: none;
+}
