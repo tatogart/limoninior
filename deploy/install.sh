@@ -45,6 +45,7 @@ fi
 
 # Existing installations: stop writers, back up locally, rehearse migrations.
 NOVA_BACKUP=''
+NOVA_PREVIOUS_STATE=''
 NOVA_WAS_RUNNING=0
 nova_install_exit() {
   local result=$?
@@ -63,6 +64,9 @@ if [[ -f "$APP_DIR/.env" && -f "$APP_DIR/server/index.js" ]]; then
   if systemctl is-active --quiet limoninior; then
     NOVA_WAS_RUNNING=1
     systemctl stop limoninior
+  fi
+  if grep -Fq '/scripts/nova-release.mjs" withdraw "$APP_DIR"' "$APP_DIR/deploy/install.sh"; then
+    NOVA_PREVIOUS_STATE=withdrawn
   fi
   NOVA_BACKUP=$(node "$SRC_DIR/scripts/nova-release.mjs" backup "$APP_DIR" "$(git -C "$SRC_DIR" rev-parse HEAD)")
 fi
@@ -129,7 +133,7 @@ fi
 # Secret for TURN (relay for calls behind NAT).
 grep -q '^TURN_SECRET=' .env || echo "TURN_SECRET=$(openssl rand -hex 24)" >> .env
 if [[ -n "$NOVA_BACKUP" ]]; then
-  node "$SRC_DIR/scripts/nova-release.mjs" withdraw "$APP_DIR"
+  node "$SRC_DIR/scripts/nova-release.mjs" release "$APP_DIR" "$NOVA_PREVIOUS_STATE"
 fi
 chown -R limoninior:limoninior "$APP_DIR/data"
 chown root:limoninior .env && chmod 640 .env

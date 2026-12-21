@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {backupInstallation,activateInstallation,rollbackInstallation,readEnvironment,healthInstallation,withdrawInstallation} from '../scripts/nova-release.mjs';
+import {backupInstallation,activateInstallation,rollbackInstallation,readEnvironment,healthInstallation,withdrawInstallation,activateReleasedNova} from '../scripts/nova-release.mjs';
 import http from 'node:http';
 
 function fixture(){
@@ -113,5 +113,18 @@ test('Nova withdrawal closes flags and rollout without deleting layouts, message
   assert.equal(platform.registration,false);db.close();
   assert.equal(readEnvironment(f.app).BEYOND_DISABLED,'1');
   assert.equal(readEnvironment(f.app).BEYOND_SCHEMA_ENABLED,'0');
+ }finally{f.clean();}
+});
+
+
+test('main NOVA resumes the withdrawn release once and honors later emergency stops', () => {
+ const f=fixture();
+ try{
+  withdrawInstallation(f.app);
+  assert.deepEqual(activateReleasedNova(f.app),{activated:false});
+  assert.deepEqual(activateReleasedNova(f.app,true),{activated:true});
+  assert.equal(readEnvironment(f.app).BEYOND_DISABLED,'0');
+  assert.equal(readEnvironment(f.app).BEYOND_BETA_ONLY,'0');
+  assert.deepEqual(activateReleasedNova(f.app),{activated:true});
  }finally{f.clean();}
 });

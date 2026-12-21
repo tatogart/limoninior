@@ -2,6 +2,7 @@ import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
 import { registerDevAdmin } from './beyond/dev-admin.js';
 import { platform } from './moderation.js';
 import {serializeCommunity} from './communities.js';
+import {registerCloudInviteAdmin} from './beyond/cloud-invites.js';
 import {registerBetaAdmin} from './beta.js';
 import {registerTeamAdmin} from './team-recruitment.js';
 import {registerScamAdmin} from './scam.js';
@@ -506,5 +507,6 @@ admin.post('/vacuum', (req, res) => {
 
 registerTeamAdmin(admin);
 registerBetaAdmin(admin);
+registerCloudInviteAdmin(admin);
 registerRewardsAdmin(admin, { pushMe, broadcastUser: broadcastProfile, notify: (...a) => notifyOwner(...a) });
 registerAdminPro(admin, { targetUser, anyUser, deviceInfo, notifyOwner, protectedIps });

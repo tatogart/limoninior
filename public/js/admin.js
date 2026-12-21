@@ -161,6 +161,7 @@ const SECTIONS = [
   ['live', 'Пульс', 'live'],
   ['reports', 'Жалобы', 'warning'],
   ['team', 'Заявки в команду', 'user'],
+  ['cloud', 'Коды Cloud', 'cloud'],
   ['beta', 'Закрытая бета', 'sparkles'],
   ['users', 'Пользователи', 'user'],
   ['channels', 'Каналы', 'megaphone'],
@@ -235,7 +236,7 @@ function route() {
   V.title.textContent = SECTIONS.find((s) => s[0] === sec)[1];
   V.main.replaceChildren(spinner());
   window.scrollTo(0, 0);
-  const render = { beta:()=>set(betaAdmin({onError:handle})), team:()=>set(teamApplications({onError:handle})), overview, live, reports, users, channels, communities, rewards: rewardsPage, collectibles:async()=>set(await collectibleSettings()), broadcast, platform: platformPage, security, server, audit }[sec];
+  const render = { cloud:()=>set(betaAdmin({onError:handle,cloud:true})), beta:()=>set(betaAdmin({onError:handle})), team:()=>set(teamApplications({onError:handle})), overview, live, reports, users, channels, communities, rewards: rewardsPage, collectibles:async()=>set(await collectibleSettings()), broadcast, platform: platformPage, security, server, audit }[sec];
   Promise.resolve(render(arg)).catch(handle);
 }
 window.addEventListener('hashchange', () => { if (V.main) { closeTopModal(); route(); } });

@@ -94,6 +94,29 @@ export function activateInstallation(app){
  patchEnvironment(app,{BEYOND_SCHEMA_ENABLED:'1',BEYOND_BETA_ONLY:'0',BEYOND_ROLLOUT_PERCENT:'100'});
  return {activated:true};
 }
+// The previous production installer set this exact withdrawn state. Only the
+// upgrade from that installer may clear it. Later updates honor emergency stops.
+export function activateReleasedNova(app, previousInstallerWithdrew = false) {
+ const {env}=installation(app);
+ if(env.BEYOND_DISABLED!=='1')return activateInstallation(app);
+ if(!previousInstallerWithdrew||env.BEYOND_SCHEMA_ENABLED!=='0'||env.BEYOND_ROLLOUT_PERCENT!=='0'||process.env.BEYOND_DISABLED==='1')return {activated:false};
+ const keys=['limo_hub_enabled','limo_cloud_enabled','limo_dev_enabled','limo_translate_enabled'];
+ const {filename}=installation(app);
+ const withdrawn=open(filename,db=>{
+  const row=db.prepare("SELECT value FROM kv WHERE key='platform'").get();
+  const features=row?JSON.parse(row.value).features:null;
+  if(!features||!keys.every(key=>features[key]===false))return false;
+  migrate(db);
+  for(const key of keys)features[key]=true;
+  const settings=JSON.parse(row.value);
+  db.prepare("UPDATE kv SET value=? WHERE key='platform'").run(JSON.stringify({...settings,features}));
+  return true;
+ });
+ if(!withdrawn)return {activated:false};
+ patchEnvironment(app,{BEYOND_DISABLED:'0',BEYOND_SCHEMA_ENABLED:'1',BEYOND_BETA_ONLY:'0',BEYOND_ROLLOUT_PERCENT:'100'});
+ return {activated:true};
+}
+
 export function withdrawInstallation(app){
  const {filename}=installation(app);
  open(filename,db=>{
@@ -153,8 +176,8 @@ export async function healthInstallation(app){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
   const [action,app,extra]=process.argv.slice(2);
-  check(['backup','activate','withdraw','rollback','health'].includes(action)&&app,'invalid_arguments');
-  const result=action==='backup'?backupInstallation(app,extra):action==='activate'?activateInstallation(app):action==='withdraw'?withdrawInstallation(app):action==='rollback'?rollbackInstallation(app,extra):await healthInstallation(app);
+  check(['backup','activate','release','withdraw','rollback','health'].includes(action)&&app,'invalid_arguments');
+  const result=action==='backup'?backupInstallation(app,extra):action==='activate'?activateInstallation(app):action==='release'?activateReleasedNova(app,extra==='withdrawn'):action==='withdraw'?withdrawInstallation(app):action==='rollback'?rollbackInstallation(app,extra):await healthInstallation(app);
   console.log(typeof result==='string'?result:JSON.stringify(result));
  }catch(error){console.error(error.code||error.message);process.exitCode=1;}
 }

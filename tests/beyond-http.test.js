@@ -46,6 +46,28 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 503);
     applyBeyondMigrations(db);
     await request('POST','/api/admin/platform',{features:{limo_cloud_enabled:true}},admin.cookie);
+    const redeem = '/api/beyond/cloud-invites/redeem';
+    const cloudStatus = '/api/beyond/cloud/status';
+    const codesPath = '/api/admin/cloud/codes';
+    const locked = await request('GET', '/api/beyond/status', undefined, tester.cookie);
+    assert.equal(locked.body.modules.cloud.inviteRequired, true);
+    assert.equal(locked.body.modules.cloud.available, false);
+    assert.equal((await request('GET', cloudStatus, undefined, tester.cookie)).status, 403);
+    assert.equal((await request('POST', redeem, { code: 'LIMO-invalid' })).status, 401);
+    assert.equal((await request('POST', codesPath, {}, tester.cookie)).status, 404);
+    const invite = await request('POST', codesPath, { label: 'Cloud test', maxUses: 1, days: 7 }, admin.cookie);
+    assert.equal(invite.status, 200);
+    const { code, id } = invite.body;
+    assert.equal((await request('POST', redeem, { code: 'LIMO-invalid' }, tester.cookie)).status, 400);
+    assert.equal((await request('POST', redeem, { code }, tester.cookie)).status, 200);
+    assert.equal((await request('POST', redeem, { code }, tester.cookie)).status, 200);
+    assert.equal((await request('POST', redeem, { code }, admin.cookie)).status, 400);
+    assert.equal((await request('GET', cloudStatus, undefined, tester.cookie)).status, 200);
+    const extra = await request('POST', codesPath, { label: 'Admin test', maxUses: 1, days: 7 }, admin.cookie);
+    assert.equal((await request('POST', redeem, { code: extra.body.code }, admin.cookie)).status, 200);
+    const codes = await request('GET', codesPath, undefined, admin.cookie);
+    assert.equal(codes.body.codes.find(item => item.id === id).uses, 1);
+    assert.equal(JSON.stringify(codes.body).includes(code), false);
     const form=new FormData();form.append('file',new Blob(['real uploaded content'],{type:'text/html'}),'note.txt');
     const uploadResponse=await fetch(origin+'/api/beyond/cloud/upload',{method:'POST',headers:{origin,cookie:tester.cookie,'x-limochat-account':String(tester.body.user.id)},body:form});
     assert.equal(uploadResponse.status,200);const uploaded=await uploadResponse.json();assert.equal(uploaded.mime,'text/plain');
@@ -60,6 +82,37 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     assert.equal((await request('GET','/api/beyond/cloud/files/'+uploaded.id+'/content',undefined,tester.cookie)).status,404);
     await request('POST','/api/beyond/cloud/files/'+uploaded.id+'/restore',{},tester.cookie);
 
+    const savedChat = await request('POST', '/api/chats/private', { userId: tester.body.user.id }, tester.cookie);
+    assert.equal(savedChat.status, 200);
+    const chatId = savedChat.body.chat.id;
+    const chatAttachment = new FormData();
+    chatAttachment.append('file', new Blob(['source attachment'], { type: 'text/plain' }), 'source.txt');
+    const sentAttachment = await fetch(origin + '/api/chats/' + chatId + '/files', {
+      method: 'POST', headers: { origin, cookie: tester.cookie, 'x-limochat-account': String(tester.body.user.id) },
+      body: chatAttachment,
+    });
+    assert.equal(sentAttachment.status, 200);
+    const messageId = (await sentAttachment.json()).message.id;
+    const imported = await request('POST', '/api/beyond/cloud/import', { messageId }, tester.cookie);
+    assert.equal(imported.status, 200);
+    const filePath = '/api/beyond/cloud/files/' + imported.body.id;
+    const source = await request('GET', filePath + '/source', undefined, tester.cookie);
+    assert.equal(source.status, 200);
+    assert.deepEqual(source.body, { chatId, messageId });
+    const importGrant = await request('POST', filePath + '/grants', {
+      userId: admin.body.user.id, role: 'read', expiresAt: null,
+    }, tester.cookie);
+    assert.equal(importGrant.status, 200);
+    const sharedImport = await fetch(origin + filePath + '/content', { headers: { cookie: admin.cookie } });
+    assert.equal(sharedImport.status, 200);
+    assert.equal(await sharedImport.text(), 'source attachment');
+    assert.equal((await request('GET', filePath + '/source', undefined, admin.cookie)).status, 404);
+    assert.equal((await request('POST', codesPath+'/'+id+'/revoke', {}, admin.cookie)).body.ok, true);
+    assert.equal((await request('GET', cloudStatus, undefined, tester.cookie)).status, 403);
+    assert.equal((await request('GET', cloudStatus, undefined, admin.cookie)).status, 200);
+    assert.equal((await request('POST', redeem, { code }, tester.cookie)).status, 400);
+    db.prepare('UPDATE cloud_invites SET expires_at=? WHERE id=?').run(Date.now()-1000, extra.body.id);
+    assert.equal((await request('GET', cloudStatus, undefined, admin.cookie)).status, 403);
     await request('POST','/api/admin/platform',{features:{limo_dev_enabled:true}},admin.cookie);
     const botCreated=await request('POST','/api/bots',{name:'Dev HTTP bot',username:'beyondhttpbot'},tester.cookie);assert.equal(botCreated.status,200);
     const project=await request('POST','/api/beyond/dev/projects',{kind:'bot',botId:botCreated.body.bot.user.id,name:'HTTP Dev',scopes:['bot:read']},tester.cookie);assert.equal(project.status,200);

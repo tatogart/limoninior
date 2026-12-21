@@ -622,7 +622,19 @@ function startApp() {
   loadReminders();
   setTimeout(claimReferral, 1200);
   buildLayout();
-  loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink);
+  const explicitBeyondLink=location.pathname!=='/'||new URLSearchParams(location.search).has('chat');
+  const requestedNova=new URLSearchParams(location.search).get('section')==='nova';
+  novaReady=loadChats().then(() => refreshWorkspace().catch(() => {})).then(handleDeepLink).then(async()=>{
+    beyondClient?.dispose();
+    const {initBeyond}=await import('./beyond/client.js');
+    beyondClient=await initBeyond({me:S.me,socket:S.socket,restore:!explicitBeyondLink&&!requestedNova,
+      addNavigation:(_open,label)=>V.navigation.add('hub','community',label),getChats:()=>[...S.chats.values()],onNotice:toast,onRefresh:()=>{nodeCache.clear();if(S.current)renderMessages();},
+      openChat:id=>{while(closeTopModal()){}afterHistory(()=>openChat(id));},
+      openMessage:(cid,mid)=>{while(closeTopModal()){}afterHistory(()=>jumpToMessage(cid,mid));},
+      onSearch:()=>afterHistory(()=>V.search.focus())});
+    if(S.current&&V.input){beyondClient?.attachComposer(curChat(),V.input);nodeCache.clear();renderMessages();}
+    if(requestedNova){if(beyondClient)await beyondClient.open();else toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке.','error');}
+  }).catch(()=>{});
   try { connectSocket(); } catch (e) { console.error('Realtime initialization failed:',e.message); toast('Переписка загружена. Не удалось включить обновления в реальном времени.', 'error'); }
   maybeOfferPush();
   setInterval(() => { if (S.current) renderHeaderStatus(); }, 30_000);
@@ -659,6 +671,14 @@ function buildLayout() {
 }
 
 let rootNavigationEpoch=0;
+let beyondClient=null;
+let novaReady=Promise.resolve();
+async function openNova(){
+  await novaReady;
+  if(beyondClient)return beyondClient.open();
+  toast('Nova пока недоступна для этого аккаунта. Проверьте включение модулей в админке или повторите после восстановления сети.','error');
+}
+
 function initRootNavigation(){
   V.navigationObserver?.disconnect();
   const sync=()=>{const dialogs=[...document.querySelectorAll('#modals > .modal-backdrop.show > .modal')];const top=dialogs.at(-1);const section=top?.dataset.navigation||'chats';V.navigation.select(section);V.navigation.el.hidden=interfaceMode(S.settings)==='legacy'||(top?!top.classList.contains('shell-screen'):V.layout.classList.contains('chat-open')&&matchMedia('(max-width: 760px)').matches);};
@@ -674,6 +694,7 @@ function navigateRoot(section){
   afterHistory(async()=>{
     if(epoch!==rootNavigationEpoch)return;
     let modal;
+    if(section==='hub')modal=await beyondClient?.open();
     if(section==='profile')modal=await ownProfilePreview();
     if(section==='settings')modal=interfaceMode(S.settings)==='legacy'?settingsModal():openSettingsHome();
     if(section==='contacts')modal=openContacts();
@@ -1267,6 +1288,7 @@ function openChat(id, { fromHistory = false } = {}) {
   closeChatSearch();
   if (V.panel && panelRelease) togglePanel(false);
   const wasOpen = !!S.current;
+  beyondClient?.remember(id);
   workspaceOpened(id);
   S.current = id;
   S.reply = null;
@@ -1349,6 +1371,7 @@ function renderComposerMode() {
 }
 
 function closeChat({ fromHistory = false } = {}) {
+  beyondClient?.closeChat();
   if (!S.current) return;
   V.messageResizeObserver?.disconnect();
   cancelRecording();
@@ -1468,6 +1491,7 @@ function buildChatView(c) {
   ensureEffect();
   applyChatWall(V.pane, c.id);
   V.view = view;
+  beyondClient?.attachComposer(c,V.input);
   renderHeader();
   renderComposerMode();
   renderPinBar();
@@ -1981,6 +2005,7 @@ function finishRow(c, m, bubble, { mine, group, first, last }) {
   }
   row.append(bubble);
   attachMessageMenu(row, bubble, m);
+  beyondClient?.decorateMessage(c,m,bubble);
   return row;
 }
 
@@ -2219,6 +2244,7 @@ function showMessageMenu(m, x, y) {
       : { icon: 'pin', label: 'Закрепить', onClick: () => pinMessage(c, m) }) : null,
     isChannel(c) && channelLink(c) ? { icon: 'share', label: 'Ссылка на канал', onClick: () => copyText(channelLink(c)) } : null,
     ...(c.preview ? [] : workspaceMessageItems(m)),
+    ...(c.preview ? [] : beyondClient?.messageActions(m)||[]),
     ...(c.preview ? [] : reminderItems(m)),
     m.text && m.kind !== 'sticker' ? { icon: 'copy', label: 'Копировать', onClick: () => copyText(m.text) } : null,
     m.kind === 'image' ? { icon: 'download', label: 'Открыть фото', onClick: () => openViewer(m) } : null,
@@ -3546,7 +3572,26 @@ function chatFooter(){
   const version=h(S.me.isAdmin?'button':'span',S.me.isAdmin?{type:'button',class:'chat-version','aria-label':'Версия '+clientVersion(),onclick:createAdminTapHandler({isAdmin:()=>!!S.me?.isAdmin,open:()=>api.get('/admin/entry').then(r=>navigate(r.url)).catch(e=>toast(errorText(e),'error'))})}:{class:'chat-version'},clientVersion());
   return h('footer',{class:'chat-footer'},h('img',{src:'/icons/icon.svg',alt:'',width:30,height:30}),h('b',{},'Limochat'),version);
 }
+function cloudInviteModal(){
+  const input=h('input',{class:'input',required:true,maxLength:64,autocomplete:'off',placeholder:'CLOUD-…','aria-label':'Код Limo Cloud'});
+  const submit=h('button',{class:'btn primary',type:'submit'},'Активировать');
+  const message=h('p',{role:'status',class:'muted'});
+  const accountId=S.me.id;
+  const form=h('form',{class:'ws-stack',onsubmit:async event=>{
+    event.preventDefault();
+    if(submit.disabled||S.me?.id!==accountId)return;
+    submit.disabled=true;
+    try{
+      await api.post('/beyond/cloud-invites/redeem',{code:input.value.trim()});
+      if(S.me?.id!==accountId)return;
+      form.replaceChildren(h('p',{},'Код активирован для этого аккаунта.'),h('a',{href:'/?server=main&section=nova',class:'btn'},'Открыть NOVA'));
+    }catch(error){message.textContent=errorText(error);}
+    finally{submit.disabled=false;}
+  }},input,submit,message);
+  return openModal({title:'Код доступа к Limo Cloud',body:form});
+}
 async function toolsModal(){
+  const cloudInviteAvailable=await api.get('/beyond/status').then(status=>status.modules.cloud.inviteRequired).catch(()=>false);
   try{S.me.betaAccess=(await api.get('/beta/status')).access;}catch{}
   const colors={settings:'#579be7',user:'#39a9c5',pencil:'#9175e7',bookmark:'#e8a539',check:'#46b491',search:'#608dda',gamepad:'#996fe3',bot:'#4ab7b7',eye:'#bd78ce',megaphone:'#4f9ddb',plus:'#50b78d',coin:'#deb03e',crown:'#d5a343',gift:'#d078ab',moon:'#8a83d7',sparkles:'#d39853',info:'#62a8d5',download:'#51ae8b',shield:'#56ad7f',logout:'#d66e7b'};
   const hints={settings:'Настройте Limochat под себя',bookmark:'Сообщения, файлы и заметки',check:'Папки, задачи и шаблоны',search:'Мгновенно найдите нужный чат',gamepad:'Играйте и зарабатывайте лимоны',bot:'Управляйте своими ботами',eye:'Послания и ответы без имени',megaphone:'Открывайте новое в Limochat',plus:'Начните новое общение',coin:'Ваш баланс и подарки',crown:'Дополнительные возможности',gift:'Подарите немного внимания',moon:'Комфортное оформление',shield:'Инструменты модерации'};
@@ -3558,7 +3603,7 @@ async function toolsModal(){
     h('div',{class:'tools-hero'},h('img',{src:'/icons/icon.svg',alt:'',width:46,height:46}),h('div',{},h('small',{},'ВАШ LIMOCHAT'),h('h2',{},'Всё под рукой'),h('p',{},'Общение, подарки и ваши инструменты'))),
     h('label',{class:'tools-search-wrap'},icon('search'),search),
     h('p',{class:'tools-no-results',hidden:true},'Ничего не найдено. Попробуйте другое название.'),
-    group('Основное',row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
+    group('Основное',row('community','Limochat Nova',openNova),cloudInviteAvailable?row('cloud','Ввести код Limo Cloud',cloudInviteModal):null,row('user','Аккаунты',openAccounts),row('settings','Настройки',()=>navigateRoot('settings')),row('user','Мой профиль',()=>navigateRoot('profile')),row('user','Контакты',()=>navigateRoot('contacts')),row('pencil','Редактировать профиль',editProfileModal),row('bookmark','Избранное',openSaved),row('check','Органайзер',()=>workspaceHub()),row('search','Быстрый переход',commandPalette)),
     group('Итоги года',row('star','Мой год в Limochat',()=>{modal.close();afterHistory(openYearRecap);})),
     group('Общение и развлечения',row('gamepad','Мини-игры',gamesHub),featureOn('bots')?row('bot','Мои боты',myBotsModal):null,row('eye','Анонимные послания'+(S.anonUnread?' · '+S.anonUnread:''),()=>anonInbox()),row('megaphone','Каталог каналов',popularChannelsModal),row('plus','Создать группу или канал',()=>{const r=V.menuBtn.getBoundingClientRect();createMenu(r.left,r.bottom);})),
     group('Подарки и подписка',row('coin','Лимоны · '+(S.me.coins??0),myGiftsModal),row('crown',planById(S.me.sub)?.name||'Подписки Limochat',subscriptionsModal),row('gift','Коллекционные подарки',openCollectibles),row('gift','Пригласить друзей',referralModal)),

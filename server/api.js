@@ -1,3 +1,4 @@
+import { cloudGrant, cloudRedeemLimiter, redeemCloudInvite } from './beyond/cloud-invites.js';
 import { registerBeyond } from './beyond/routes.js';
 import {registerBigUpdate,pollView,communityLabels} from './big-update.js';
 import {betaGrant} from './beta.js';
@@ -770,7 +771,7 @@ api.get('/news/channel',(req,res)=>{
 });
 
 registerFamily(api,{bad,int,publicUser,emitToUser});
-registerBeyond(api,{db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan},cloudSources:{config,uploadFile,fileLimitMB,activePlan,familyPolicy,blockedBetween,safeFileName,shareSources:{postError,insertMessage,broadcastNewMessage,fileExt,isDangerousFile}},devSources:{config,setDevBotBridge,familyPolicy,blockedBetween,themeFor:uid=>({theme:getPrefs(q('SELECT * FROM users WHERE id=?').get(uid)).theme||'dark'})},translateSources:{config,familyPolicy}});
+registerBeyond(api,{cloudInvites:{grant:cloudGrant,limiter:cloudRedeemLimiter,redeem:redeemCloudInvite},db,policy:config.beyond,platform,betaGrant,emitToUser,hubSources:{familyPolicy,activeRoomForChat,updates:RELEASE_NEWS,activePlan},cloudSources:{config,uploadFile,fileLimitMB,activePlan,familyPolicy,blockedBetween,safeFileName,shareSources:{postError,insertMessage,broadcastNewMessage,fileExt,isDangerousFile}},devSources:{config,setDevBotBridge,familyPolicy,blockedBetween,themeFor:uid=>({theme:getPrefs(q('SELECT * FROM users WHERE id=?').get(uid)).theme||'dark'})},translateSources:{config,familyPolicy}});
 api.post('/chats/:id/polls',featureGate('extras'));
 registerBigUpdate(api,{chatForUser,postError,insertMessage,broadcastNewMessage,serializeMessage});
 registerPostcards(api,{isMember,postError,postMessage});
