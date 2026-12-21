@@ -548,7 +548,7 @@ api.get('/me/year-recap', requireAuth, (req, res) => {
     FROM messages WHERE sender_id = ? AND created_at >= ? AND created_at < ?
     AND kind NOT IN ('system', 'gcall')`).get(offset, req.user.id, start, end);
   res.set('Cache-Control', 'private, no-store');
-  const top = q(`SELECT COUNT(*) AS messages
+  const top = q(`SELECT COUNT(*) AS messages, u.name, u.avatar
     FROM messages m
     JOIN chats c ON c.id = m.chat_id AND c.type = 'private'
     JOIN chat_members own ON own.chat_id = c.id AND own.user_id = m.sender_id AND own.hidden_at = 0
@@ -564,7 +564,9 @@ api.get('/me/year-recap', requireAuth, (req, res) => {
     : stats.voice * 3 >= stats.messages ? 'voice'
     : stats.photos * 3 >= stats.messages ? 'visual'
     : averageLength === null ? null : averageLength >= 100 ? 'detailed' : 'concise';
-  res.json({ year, ...totals, style, top });
+  const summary = top ? { messages: top.messages } : null;
+  if (summary && req.query.reveal === '1') summary.peer = { name: top.name, avatar: top.avatar };
+  res.json({ year, ...totals, style, top: summary });
 });
 
 api.patch('/me', requireAuth, (req, res) => {

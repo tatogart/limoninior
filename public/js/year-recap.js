@@ -9,23 +9,28 @@ const styles = {
   concise: 'Мастер коротких сообщений',
 };
 
+function count(tag, value, className = '') {
+  const label = format.format(value);
+  return h(tag, { class: className }, h('span', { class: 'recap-sr-only' }, label),
+    h('span', { 'aria-hidden': 'true', dataset: { recapCount: value } }, label));
+}
+
 function stat(value, label) {
   return h('div', { class: 'recap-stat' },
-    h('strong', {}, format.format(value)), h('span', {}, label));
+    count('strong', value), h('span', {}, label));
 }
 
 function slidesFor(data, me) {
   return [
-    { theme: 'year', title: 'Твой год в Limochat', value: format.format(data.messages),
+    { theme: 'year', title: 'Твой год в Limochat', value: data.messages,
       caption: 'Сообщений отправлено',
       art: () => h('div', { class: 'recap-avatar' }, avatar({ id: me.id, name: me.name, src: me.avatar }, 88)),
       detail: () => h('p', { class: 'recap-handle' }, '@' + me.username) },
     { theme: 'pair', title: 'Главная переписка',
-      value: data.top ? format.format(data.top.messages) : null,
+      value: data.top?.messages ?? null,
       caption: data.top ? 'Твоих сообщений в самой активной личной переписке' : 'Пока нет личной переписки для этого слайда.',
-      art: () => h('div', { class: 'recap-symbol' }, icon('chat')),
-      detail: () => data.top ? h('p', { class: 'recap-handle' }, icon('lock'), 'Имя собеседника скрыто') : null },
-    { theme: 'days', title: 'На связи', value: format.format(data.days),
+      art: () => h('div', { class: 'recap-symbol' }, icon('chat')) },
+    { theme: 'days', title: 'На связи', value: data.days,
       caption: 'Дней, когда ты отправлял сообщения',
       art: () => h('div', { class: 'recap-symbol' }, icon('clock')),
       detail: () => stat(data.chats, 'Чатов с твоими сообщениями') },
@@ -58,9 +63,11 @@ export function showYearRecap(me, returnFocus) {
   const footer = h('footer', { class: 'recap-footer', hidden: true }, back, next);
   const body = h('div', { class: 'recap-root' },
     h('header', { class: 'recap-header' }, heading, year, fullscreen, closeButton), progress, scene, footer);
-  let slides = [], step = 0, touchStart;
+  let slides = [], step = 0, touchStart, peer, countFrame;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const modal = openModal({ className: 'recap-dialog', body, onClose: () => {
     controller.abort();
+    cancelAnimationFrame(countFrame);
     document.removeEventListener('fullscreenchange', updateFullscreenLabel);
     if (document.fullscreenElement === modal.dialog) document.exitFullscreen().catch(() => {});
     const target = priorFocus?.isConnected && priorFocus !== document.body ? priorFocus : returnFocus;
@@ -83,17 +90,70 @@ export function showYearRecap(me, returnFocus) {
     fullscreen.title = label;
   }
 
+  function peerCard() {
+    return h('div', { class: 'recap-peer-card' },
+      avatar({ name: peer.name, src: peer.avatar }, 52), h('strong', {}, peer.name));
+  }
+
+  function revealControl() {
+    if (peer) return peerCard();
+    const status = h('div', { class: 'recap-reveal', 'aria-live': 'polite' });
+    const button = h('button', { type: 'button', class: 'recap-button recap-reveal-button', onclick: async () => {
+      button.disabled = true;
+      hint.textContent = '';
+      try {
+        const { top } = await api.get('/me/year-recap?reveal=1', { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (!top?.peer) {
+          hint.textContent = 'Собеседник больше недоступен.';
+          return;
+        }
+        peer = top.peer;
+        slides[1].value = top.messages;
+        if (status.isConnected) {
+          cancelAnimationFrame(countFrame);
+          const number = content.querySelector('.recap-value');
+          number?.replaceWith(count('p', top.messages, 'recap-value'));
+          status.replaceChildren(peerCard());
+          next.focus({ preventScroll: true });
+        }
+      } catch {
+        if (!controller.signal.aborted) hint.textContent = 'Не удалось раскрыть. Попробуй ещё раз.';
+      } finally { button.disabled = false; }
+    } }, icon('eye'), 'Раскрыть собеседника');
+    const hint = h('small', { class: 'recap-reveal-hint' });
+    status.append(button, hint);
+    return status;
+  }
+
+  function startCount() {
+    cancelAnimationFrame(countFrame);
+    const numbers = [...content.querySelectorAll('[data-recap-count]')];
+    if (!numbers.length || reducedMotion.matches || document.documentElement.dataset.motion === 'reduced') return;
+    const start = performance.now();
+    const tick = time => {
+      const progress = Math.min(1, (time - start) / 800);
+      const eased = 1 - (1 - progress) ** 3;
+      for (const number of numbers) number.textContent = format.format(Math.round(Number(number.dataset.recapCount) * eased));
+      if (progress < 1) countFrame = requestAnimationFrame(tick);
+    };
+    countFrame = requestAnimationFrame(tick);
+  }
+
   function show(index) {
     if (index < 0 || index >= slides.length) return;
+    scene.dataset.direction = index < step ? 'back' : 'forward';
     step = index;
     const slide = slides[step];
     scene.dataset.theme = slide.theme;
     content.replaceChildren(h('div', { class: 'recap-copy' },
       slide.art(), h('h2', {}, slide.title),
-      slide.value === undefined || slide.value === null ? null :
-        h('p', { class: slide.textValue ? 'recap-value recap-value-text' : 'recap-value' }, slide.value),
-      h('p', { class: 'recap-caption' }, slide.caption), slide.detail?.()));
+      typeof slide.value === 'number' ? count('p', slide.value, 'recap-value') :
+        slide.textValue ? h('p', { class: 'recap-value recap-value-text' }, slide.value) : null,
+      h('p', { class: 'recap-caption' }, slide.caption),
+      slide.theme === 'pair' && slide.value !== null ? revealControl() : slide.detail?.()));
     content.scrollTop = 0;
+    startCount();
     for (const [i, button] of Array.from(progress.children).entries()) {
       button.classList.toggle('seen', i <= step);
       if (i === step) button.setAttribute('aria-current', 'step');

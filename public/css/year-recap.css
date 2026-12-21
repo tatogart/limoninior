@@ -253,7 +253,6 @@
   position: relative;
   width: min(100%, 1120px);
   margin: auto;
-  animation: recap-enter .38s cubic-bezier(.2,.8,.2,1) both;
 }
 
 .recap-copy h2 {
@@ -382,11 +381,6 @@
   background: #f3ffd9;
 }
 
-@keyframes recap-enter {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (min-width: 850px) {
   .recap-copy {
     padding-right: min(29vw, 340px);
@@ -440,4 +434,92 @@
 :root[data-motion=reduced] .modal.recap-dialog {
   animation: none;
   transition: none;
+}
+
+.recap-scene[data-direction=back] { --recap-enter-x: -28px; }
+.recap-scene[data-direction=forward] { --recap-enter-x: 28px; }
+
+.recap-copy {
+  animation: recap-slide-sweep .58s cubic-bezier(.16,1,.3,1) both;
+}
+
+.recap-copy > :is(h2,.recap-value,.recap-caption,.recap-stats,.recap-reveal) {
+  animation: recap-rise .55s cubic-bezier(.16,1,.3,1) both;
+}
+
+.recap-copy > .recap-value { animation-delay: .1s; }
+.recap-copy > :is(.recap-caption,.recap-stats,.recap-reveal) { animation-delay: .17s; }
+
+.recap-scene::before {
+  animation: recap-orbit 12s ease-in-out infinite alternate;
+  --recap-orbit-angle: -24deg;
+}
+
+.recap-scene[data-theme=days]::before { --recap-orbit-angle: 17deg; }
+
+.recap-reveal {
+  margin-top: 16px;
+}
+
+.recap-reveal-button {
+  background: color-mix(in srgb, var(--recap-light) 14%, var(--recap-b));
+  border-color: color-mix(in srgb, var(--recap-light) 50%, transparent);
+}
+
+.recap-reveal-hint:not(:empty) {
+  display: block;
+  margin-top: 8px;
+}
+
+.recap-peer-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  width: fit-content;
+  margin-top: 16px;
+  padding: 8px 18px 8px 8px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--recap-light) 56%, transparent);
+  border-radius: 999px;
+  color: var(--recap-light);
+  background: color-mix(in srgb, var(--recap-light) 12%, var(--recap-b));
+  overflow-wrap: anywhere;
+  animation: recap-peer-in .62s cubic-bezier(.16,1,.3,1) both;
+}
+
+@keyframes recap-slide-sweep {
+  from { opacity: 0; transform: translateX(var(--recap-enter-x, 28px)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes recap-rise {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes recap-orbit {
+  from { transform: rotate(var(--recap-orbit-angle)) scale(.98); }
+  to { transform: rotate(calc(var(--recap-orbit-angle) + 10deg)) scale(1.13); }
+}
+
+@keyframes recap-peer-in {
+  from { opacity: 0; transform: scale(.88); filter: blur(7px); }
+  to { opacity: 1; transform: scale(1); filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-copy, .recap-copy > *, .recap-peer-card, .recap-scene::before { animation: none; }
+}
+
+:root[data-motion=reduced] .recap-scene::before,
+:root[data-motion=reduced] :is(.recap-copy,.recap-copy > *,.recap-peer-card) { animation: none; }
+
+.recap-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
