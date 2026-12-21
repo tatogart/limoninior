@@ -94,12 +94,12 @@ app.get('/about', (req, res) => res.sendFile(path.join(pub, 'about.html')));
 app.get('/.well-known/assetlinks.json',(_req,res)=>{res.set('Cache-Control','public, max-age=300');res.type('application/json').sendFile(path.join(pub,'.well-known','assetlinks.json'),{dotfiles:'allow'});});
 
 // Beta is a separate guarded client; no normal-app fallback may expose its files.
-app.get(['/beta','/beta/'],(req,res)=>{const current=sessionFromCookie(req.headers.cookie);const access=current&&betaGrant(current.session.id,current.user.id);if(access)rememberClient(current.user.id,'beta');res.set('Cache-Control','no-store');res.sendFile(path.join(config.root,'beta',access?'index.html':'gate.html'));});
+app.get(['/beta','/beta/'],(req,res)=>{const current=sessionFromCookie(req.headers.cookie);if(current?.user.password_change_required)return res.redirect(302,'/?server=main');const access=current&&betaGrant(current.session.id,current.user.id);if(access)rememberClient(current.user.id,'beta');res.set('Cache-Control','no-store');res.sendFile(path.join(config.root,'beta',access?'index.html':'gate.html'));});
 app.get(['/','/index.html'],(req,res)=>{
  const current=sessionFromCookie(req.headers.cookie);res.set('Cache-Control','no-store');
  if(current){
   if(req.query.server==='main')rememberClient(current.user.id,'main');
-  else if(!Object.keys(req.query).length&&preferredClient(current.user.id)==='beta'&&betaGrant(current.session.id,current.user.id))return res.redirect(302,'/beta');
+  else if(!current.user.password_change_required&&!Object.keys(req.query).length&&preferredClient(current.user.id)==='beta'&&betaGrant(current.session.id,current.user.id))return res.redirect(302,'/beta');
  }
  res.sendFile(path.join(pub,'index.html'));
 });

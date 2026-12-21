@@ -25,7 +25,7 @@ import { config } from './config.js';
 import { db, q, tx, now, audit, blockedBetween, kvGet, kvSet } from './db.js';
 import {
   verifyGoogleCredential, upsertUser, createSession, destroySession,
-  requireAuth, requireProfile, isAdminUser, hashPassword, verifyPassword, createLocalUser, sessionFromCookie,
+  requireAuth, requireAccountSession, requireProfile, isAdminUser, hashPassword, verifyPassword, createLocalUser, sessionFromCookie,
 } from './auth.js';
 import {
   isValidSticker, giftById, stickerInfo, SUPPORTER_OFFER, PLANS, planById, FREE_FILE_MB, isDangerousFile, fileExt,
@@ -117,6 +117,7 @@ export function activePlan(u) {
 const fileLimitMB = (u) => activePlan(u)?.fileMB || FREE_FILE_MB;
 
 export function meUser(u) {
+  if (u.password_change_required) return { id: u.id, username: u.username, name: u.name, needsPasswordChange: true };
   return {
     ...publicUser(u),
     online: true,
@@ -445,14 +446,21 @@ api.post('/auth/login', authLimiter, async (req, res) => {
     audit(user?.id, req.ip, 'login_failed', `password @${username}`);
     return bad(res, 'bad_login', 401);
   }
+  const freshUser = q('SELECT * FROM users WHERE id = ?').get(user.id);
+  if (!freshUser || freshUser.deleted_at || freshUser.password_hash !== user.password_hash) return bad(res, 'bad_login', 401);
   failedLogins.delete(key);
-  if (user.banned) return banned(res, user);
-  createSession(res, req, user.id);
-  audit(user.id, req.ip, 'login', 'password');
-  res.json({ user: meUser(user) });
+  if (freshUser.banned) return banned(res, freshUser);
+  createSession(res, req, freshUser.id);
+  audit(freshUser.id, req.ip, 'login', 'password');
+  res.json({ user: meUser(freshUser) });
 });
 
 const desktopLogins=loginRequests();
+export function revokePasswordResetAccess(userId, username) {
+  desktopLogins.revoke(userId);
+  failedLogins.delete(username.toLowerCase());
+  disconnectUser(userId);
+}
 api.post('/auth/desktop/start',authLimiter,(req,res)=>{
   if(!config.googleClientId)return bad(res,'unavailable',503);
   try{res.set('Cache-Control','no-store').json(desktopLogins.create());}catch{return bad(res,'busy',503);}
@@ -508,7 +516,7 @@ if (config.devLogin) {
   });
 }
 
-api.post('/auth/logout', requireAuth, (req, res) => {
+api.post('/auth/logout', requireAccountSession, (req, res) => {
   disconnectSession(req.session.id);
   destroySession(res, req.session.id);
   res.json({ ok: true });
@@ -518,7 +526,7 @@ registerMultiAccounts(api,{meUser,disconnectSession});
 
 // ---------- profile ----------
 
-api.get('/me', requireAuth, (req, res) => res.json({ user: meUser(req.user) }));
+api.get('/me', requireAccountSession, (req, res) => res.json({ user: meUser(req.user) }));
 
 
 const checkLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
@@ -598,18 +606,23 @@ api.patch('/me', requireAuth, (req, res) => {
   res.json({ user: meUser(user) });
 });
 
-api.post('/me/password', requireAuth, authLimiter, async (req, res) => {
+api.post('/me/password', requireAccountSession, authLimiter, async (req, res) => {
   const { current, password } = req.body || {};
-  if(!req.user.password_hash&&!(req.session.auth_method==='google'&&req.session.created_at>now()-300000))return bad(res,'recent_login_required',403);
-  if (req.user.password_hash && !(req.session.auth_method==='google'&&req.session.created_at>now()-300000) && !(await verifyPassword(String(current || ''), req.user.password_hash))) return bad(res, 'bad_current_password');
+  const required = !!req.user.password_change_required;
+  const recentGoogle = req.session.auth_method === 'google' && req.session.created_at > now() - 300000;
+  if (!required && !recentGoogle) {
+    if (!req.user.password_hash) return bad(res, 'recent_login_required', 403);
+    if (!await verifyPassword(String(current || '').slice(0, 128), req.user.password_hash)) return bad(res, 'bad_current_password');
+  }
   const err = passwordError(password);
   if (err) return bad(res, err);
+  if (required && await verifyPassword(password, req.user.password_hash)) return bad(res, 'temporary_password_reused');
   const recoveryCode=newRecoveryCode();
   const passwordHash=await hashPassword(password);
   const others=tx(()=>{
     const fresh=q('SELECT password_hash,deleted_at FROM users WHERE id=?').get(req.user.id);
     if(!fresh||fresh.deleted_at||fresh.password_hash!==req.user.password_hash||!q('SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?').get(req.session.id,req.user.id,now()))return null;
-    q('UPDATE users SET password_hash = ?, recovery_hash = ? WHERE id = ?').run(passwordHash, recoveryDigest(recoveryCode), req.user.id);
+    q('UPDATE users SET password_hash = ?, recovery_hash = ?, password_change_required = 0 WHERE id = ?').run(passwordHash, recoveryDigest(recoveryCode), req.user.id);
     const sessions=q('SELECT id FROM sessions WHERE user_id = ? AND id != ?').all(req.user.id,req.session.id);
     q('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id,req.session.id);
     return sessions;

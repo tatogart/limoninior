@@ -294,13 +294,12 @@ async function boot() {
   try {
     S.me = (await api.get('/me')).user;
     setAccountId(S.me.id);
-    if(new URLSearchParams(location.search).get('addAccount')==='1')return renderLogin(true);
+    if(!S.me.needsPasswordChange&&new URLSearchParams(location.search).get('addAccount')==='1')return renderLogin(true);
   } catch (e) {
     if (e.status === 401) return renderLogin();
     app.replaceChildren(h('div',{class:'fatal'},h('p',{},errorText(e)),h('button',{class:'btn btn-primary',onclick:()=>location.reload()},'Повторить')));return;
   }
-  if (S.me.needsProfile) renderOnboarding();
-  else startApp();
+  continueAfterSignIn();
 }
 
 function registerServiceWorker() {
@@ -396,7 +395,7 @@ function renderLogin(adding = false) {
         if (mode === 'register') body.name = nameIn.value;
         const result = await api.post(mode === 'login' ? '/auth/login' : '/auth/register', body);
         S.me = result.user;
-        S.me.needsProfile ? renderOnboarding() : startApp();
+        continueAfterSignIn();
         if(result.recoveryCode)showRecoveryCode(result.recoveryCode);
       } catch (err) {
         toast(errorText(err), 'error');
@@ -435,7 +434,7 @@ function renderLogin(adding = false) {
     const go = async () => {
       try {
         S.me = (await api.post('/auth/dev', { name: inp.value })).user;
-        S.me.needsProfile ? renderOnboarding() : startApp();
+        continueAfterSignIn();
       } catch (e) { toast(errorText(e), 'error'); }
     };
     inp.addEventListener('keydown', (e) => e.key === 'Enter' && go());
@@ -460,7 +459,7 @@ function renderLogin(adding = false) {
         while(Date.now()<deadline&&button.isConnected){
           await new Promise(resolve=>setTimeout(resolve,3000));
           const result=await api.post('/auth/desktop/poll',{id:request.id,poll:request.poll});
-          if(result.user){S.me=result.user;S.me.needsProfile?renderOnboarding():startApp();return;}
+          if(result.user){S.me=result.user;continueAfterSignIn();return;}
         }
         if(button.isConnected)toast('Время входа истекло. Попробуйте снова.','error');
       }catch(e){toast(errorText(e),'error');}finally{button.disabled=false;}
@@ -491,7 +490,7 @@ function renderLogin(adding = false) {
 async function onGoogleCredential(resp) {
   try {
     S.me = (await api.post('/auth/google', { credential: resp.credential })).user;
-    S.me.needsProfile ? renderOnboarding() : startApp();
+    continueAfterSignIn();
   } catch (e) {
     toast(errorText(e), 'error');
   }
@@ -527,6 +526,51 @@ function usernameField(initial = '') {
     }, 350);
   });
   return { wrap, input, isOk: () => ok };
+}
+
+function continueAfterSignIn() {
+  if (S.me.needsPasswordChange) return renderRequiredPasswordChange();
+  if (S.me.needsProfile) return renderOnboarding();
+  return startApp();
+}
+
+function renderRequiredPasswordChange() {
+  accountSignedIn();
+  const pass = h('input', { class: 'input', type: 'password', required: true,
+    minLength: 8, maxLength: 128, autocomplete: 'new-password' });
+  const repeat = h('input', { class: 'input', type: 'password', required: true,
+    minLength: 8, maxLength: 128, autocomplete: 'new-password' });
+  const status = h('p', { class: 'field-hint bad', role: 'status' });
+  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Сохранить новый пароль');
+  const leave = h('button', { class: 'link-btn', type: 'button', onclick: logout }, 'Выйти');
+  const form = h('form', { class: 'login-card onboarding', onsubmit: async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    if (pass.value !== repeat.value) {
+      status.textContent = 'Пароли не совпадают.';
+      repeat.focus();
+      return;
+    }
+    submit.disabled = leave.disabled = true;
+    status.textContent = '';
+    try {
+      const result = await api.post('/me/password', { password: pass.value });
+      pass.value = repeat.value = '';
+      S.me = result.user;
+      continueAfterSignIn();
+      if (result.recoveryCode) showRecoveryCode(result.recoveryCode);
+    } catch (error) {
+      status.textContent = errorText(error);
+    } finally { submit.disabled = leave.disabled = false; }
+  } },
+  h('img', { class: 'login-logo', src: '/icons/icon.svg', width: 72, height: 72, alt: '' }),
+  h('h1', {}, 'Установите новый пароль'),
+  h('p', { class: 'login-sub' }, 'Поддержка сбросила пароль. Придумайте свой, чтобы открыть чаты.'),
+  h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Новый пароль'), pass),
+  h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Повторите пароль'), repeat),
+  status, submit, leave);
+  app.replaceChildren(h('div', { class: 'login' }, form));
+  pass.focus();
 }
 
 function renderOnboarding() {

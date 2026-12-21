@@ -15,11 +15,11 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
 import { db, q, now, tx, audit, kvGet, kvSet } from './db.js';
-import { requireAuth, isAdminUser } from './auth.js';
+import { requireAuth, isAdminUser, hashPassword } from './auth.js';
 import { verifyTotp } from './totp.js';
 import { isOnline, disconnectUser, disconnectSession, sessionOnline, disconnectIp, emitToUser } from './realtime.js';
 import { banIp, unbanIp, listIpBans, userIps, normIp, validIp } from './ipban.js';
-import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage } from './api.js';
+import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage, revokePasswordResetAccess } from './api.js';
 import { registerAdminPro } from './admin-pro.js';
 import { registerRewardsAdmin } from './rewards.js';
 import { planById } from '../public/js/catalog.js';
@@ -232,6 +232,41 @@ admin.post('/users/:id/logout', (req, res) => {
   disconnectUser(u.id);
   audit(req.user.id, req.ip, 'admin_logout_user', { userId: u.id, username: u.username });
   res.json({ ok: true });
+});
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 60_000, limit: 6, keyGenerator: req => String(req.user.id),
+  standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'too_many_attempts' },
+});
+const resettablePasswordUser = user => !!user?.username && !user.deleted_at &&
+  user.google_sub !== OFFICIAL_SUB && !String(user.google_sub).startsWith('bot:') && !isAdminUser(user);
+
+admin.post('/users/:id/reset-password', passwordResetLimiter, async (req, res) => {
+  const { requireChange } = req.body ?? {};
+  if (typeof requireChange !== 'boolean') return res.status(400).json({ error: 'bad_password_reset_mode' });
+  const user = targetUser(req, res);
+  if (!user) return;
+  if (!resettablePasswordUser(user)) return res.status(400).json({ error: 'cannot_reset_password' });
+
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const password = Array.from({ length: 24 }, () => letters[crypto.randomInt(letters.length)]).join('');
+  const hash = await hashPassword(password);
+  const updated = tx(() => {
+    const actor = q('SELECT * FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(req.user.id);
+    const session = q('SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>? AND admin_until>?')
+      .get(req.session.id, req.user.id, now(), now());
+    if (!session || !isAdminUser(actor)) return 'totp_required';
+    const fresh = q('SELECT * FROM users WHERE id=?').get(user.id);
+    if (!resettablePasswordUser(fresh) || fresh.password_hash !== user.password_hash || fresh.username !== user.username) return 'password_reset_conflict';
+    q('UPDATE users SET password_hash=?, recovery_hash=NULL, password_change_required=? WHERE id=?')
+      .run(hash, Number(requireChange), user.id);
+    q('DELETE FROM sessions WHERE user_id=?').run(user.id);
+    audit(req.user.id, req.ip, 'admin_password_reset', { userId: user.id, requireChange });
+    return null;
+  });
+  if (updated) return res.status(updated === 'totp_required' ? 403 : 409).json({ error: updated });
+  revokePasswordResetAccess(user.id, user.username);
+  res.set('Cache-Control', 'no-store').json({ password, requireChange });
 });
 
 admin.post('/users/:id/reset-username', (req, res) => {

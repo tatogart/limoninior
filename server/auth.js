@@ -164,7 +164,7 @@ export function createLocalUser({ username, name, passwordHash }) {
 }
 
 /** Express middleware: require a valid session. */
-export function requireAuth(req, res, next) {
+export function requireAccountSession(req, res, next) {
   const r = sessionFromCookie(req.headers.cookie);
   if (!r) return res.status(401).json({ error: 'unauthorized' });
   const expected=req.headers?.['x-limochat-account'];
@@ -172,6 +172,13 @@ export function requireAuth(req, res, next) {
   req.session = r.session;
   req.user = r.user;
   next();
+}
+
+export function requireAuth(req, res, next) {
+  requireAccountSession(req, res, () => {
+    if (req.user.password_change_required) return res.status(403).json({ error: 'password_change_required' });
+    next();
+  });
 }
 
 /** Express middleware: user must have picked a username before using the messenger. */

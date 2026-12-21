@@ -115,6 +115,7 @@ function addColumn(table, name, ddl) {
 
 addColumn('sessions', 'auth_method', "TEXT NOT NULL DEFAULT 'password'");
 addColumn('users', 'password_hash', 'TEXT');
+addColumn('users', 'password_change_required', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'verified', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'tap_check_level', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'coins', 'INTEGER NOT NULL DEFAULT 0');

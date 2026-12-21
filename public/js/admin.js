@@ -426,6 +426,40 @@ async function users() {
 
 // ---------------------------------------------------------------- dossier
 
+function passwordResetDialog(user) {
+  const change = h('input', { type: 'checkbox', checked: true });
+  const status = h('p', { class: 'field-hint bad', role: 'status' });
+  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сбросить пароль');
+  const body = h('form', { class: 'stack', onsubmit: async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    status.textContent = '';
+    try {
+      const result = await api.post('/admin/users/' + user.id + '/reset-password', { requireChange: change.checked });
+      if (!body.isConnected || !body.closest('.modal-backdrop')?.classList.contains('show')) return;
+      const secret = h('input', { class: 'input', value: result.password, readOnly: true,
+        autocomplete: 'off', 'aria-label': 'Новый пароль', onclick: event => event.currentTarget.select() });
+      body.replaceChildren(
+        h('p', {}, result.requireChange ? 'Пользователь заменит этот пароль сразу после входа.' : 'Пользователь сможет войти с этим паролем без обязательной смены.'),
+        h('p', {}, 'Пароль показан один раз. Передайте его владельцу аккаунта через поддержку.'),
+        secret,
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
+          try { await navigator.clipboard.writeText(secret.value); toast('Пароль скопирован'); }
+          catch { secret.focus(); secret.select(); }
+        } }, 'Скопировать пароль'),
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => modal.close() }, 'Закрыть'));
+    } catch (error) {
+      status.textContent = errorText(error);
+      submit.disabled = false;
+    }
+  } },
+  h('p', {}, 'Аккаунт @' + user.username + '. Его текущие сеансы завершатся.'),
+  h('label', {}, change, ' Попросить установить новый пароль при входе'),
+  status, submit);
+  const modal = openModal({ title: 'Сброс пароля', className: 'modal-small', body, onClose: () => body.replaceChildren() });
+}
+
 async function dossier(id) {
   let d;
   try { d = await api.get(`/admin/users/${id}`); } catch (e) { return handle(e); }
@@ -473,6 +507,7 @@ async function dossier(id) {
       { icon: 'trash', label: 'За последний час', onClick: () => purge(1) },
       { icon: 'trash', label: 'За сутки', onClick: () => purge(24) },
       { icon: 'trash', label: 'Все сообщения', danger: true, onClick: () => purge(0) }]), 'btn-danger-ghost'),
+    protectedUser || u.bot || !u.username ? null : btn('Сбросить пароль…', () => passwordResetDialog(u)),
     protectedUser ? null : btn('Выкинуть со всех устройств', async () => { if (await confirmDialog(`Завершить все сеансы ${u.name}?`, { ok: 'Завершить' })) post('logout', {}, 'Сеансы завершены'); }),
     protectedUser || !u.username ? null : btn('Сбросить @', async () => { if (await confirmDialog(`Сбросить юзернейм @${u.username}?`, { ok: 'Сбросить' })) post('reset-username', {}, 'Сброшен'); }));
   const st = d.stats;
