@@ -32,12 +32,23 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
       return { status: response.status, body: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] };
     };
     assert.equal((await request('GET', '/api/beyond/status')).status, 401);
+    assert.equal((await request('GET', '/api/admin/nova/status')).status, 401);
     const admin = await request('POST', '/api/auth/register', { username: 'beyondreviewer', name: 'Reviewer', password: 'Test-beyond-password-123' });
     const tester = await request('POST', '/api/auth/register', { username: 'beyondtester', name: 'Tester', password: 'Test-beyond-password-456' });
     assert.equal(admin.status, 200); assert.equal(tester.status, 200);
     db = new DatabaseSync(path.join(directory, 'limoninior.db')); db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     db.prepare("UPDATE users SET username='beyondadmin' WHERE id=?").run(admin.body.user.id);
     db.prepare('UPDATE sessions SET admin_until=? WHERE user_id=?').run(Date.now() + 600000, admin.body.user.id);
+    assert.equal((await request('GET', '/api/admin/nova/status', undefined, tester.cookie)).status, 404);
+    db.prepare('UPDATE sessions SET admin_until=0 WHERE user_id=?').run(admin.body.user.id);
+    assert.equal((await request('GET', '/api/admin/nova/status', undefined, admin.cookie)).body.error, 'totp_required');
+    db.prepare('UPDATE sessions SET admin_until=? WHERE user_id=?').run(Date.now() + 600000, admin.body.user.id);
+    const novaBefore = await request('GET', '/api/admin/nova/status', undefined, admin.cookie);
+    assert.equal(novaBefore.status, 200);
+    assert.equal(novaBefore.body.schemaReady, false);
+    assert.deepEqual(novaBefore.body.policy, { disabled: false, schemaEnabled: true, betaOnly: false, percent: 100 });
+    assert.equal(novaBefore.body.modules.length, 4);
+    assert.ok(novaBefore.body.modules.every(module => !module.enabled));
     assert.equal((await request('GET', '/api/beyond/status', undefined, tester.cookie)).body.features.limo_hub_enabled, false);
     assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 403);
     assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='beyond_migrations'").get().n, 0);
@@ -45,6 +56,10 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     assert.equal((await request('POST', '/api/admin/platform', { features: { limo_hub_enabled: true } }, admin.cookie)).status, 200);
     assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 503);
     applyBeyondMigrations(db);
+    const novaReady = await request('GET', '/api/admin/nova/status', undefined, admin.cookie);
+    assert.equal(novaReady.body.schemaReady, true);
+    assert.equal(novaReady.body.schemaError, false);
+    assert.equal(novaReady.body.modules.find(module => module.key === 'limo_hub_enabled').enabled, true);
     await request('POST','/api/admin/platform',{features:{limo_cloud_enabled:true}},admin.cookie);
     const redeem = '/api/beyond/cloud-invites/redeem';
     const cloudStatus = '/api/beyond/cloud/status';
@@ -148,6 +163,11 @@ test('real API preserves auth, Origin, account binding, family checks and admin 
     assert.equal((await request('GET', '/api/beyond/hub/layouts', undefined, tester.cookie)).status, 403);
     assert.equal(db.prepare('SELECT count(*) n FROM beyond_hub_layouts').get().n, 1);
     assert.equal((await request('GET', '/api/chats', undefined, tester.cookie)).status, 200);
+    db.prepare("UPDATE beyond_migrations SET checksum='invalid' WHERE version=1").run();
+    const novaDrift = await request('GET', '/api/admin/nova/status', undefined, admin.cookie);
+    assert.equal(novaDrift.status, 200);
+    assert.equal(novaDrift.body.schemaReady, false);
+    assert.equal(novaDrift.body.schemaError, true);
   } finally {
     db?.close(); child.kill();
     await new Promise(resolve => child.exitCode !== null ? resolve() : child.once('exit', resolve));

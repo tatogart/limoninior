@@ -1,5 +1,6 @@
 import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
 import { registerDevAdmin } from './beyond/dev-admin.js';
+import { registerNovaAdmin } from './beyond/admin.js';
 import { platform } from './moderation.js';
 import {serializeCommunity} from './communities.js';
 import {registerCloudInviteAdmin} from './beyond/cloud-invites.js';
@@ -96,6 +97,7 @@ admin.post('/lock', (req, res) => {
 });
 
 admin.use(elevated);
+registerNovaAdmin(admin,{db,policy:config.beyond,platform});
 registerDevAdmin(admin,{db,config,platform,audit});
 admin.get('/maintenance/cleanup',(req,res)=>res.json({last:Number(kvGet('housekeeping:last')||0),result:JSON.parse(kvGet('housekeeping:result')||'null')}));
 registerModeratorAdmin(admin,{pushMe});
