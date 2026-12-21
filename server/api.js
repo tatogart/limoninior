@@ -1,4 +1,5 @@
 import { cloudGrant, cloudRedeemLimiter, redeemCloudInvite } from './beyond/cloud-invites.js';
+import { beyondSchemaReady } from './beyond/migrations.js';
 import { registerBeyond } from './beyond/routes.js';
 import {registerBigUpdate,pollView,communityLabels} from './big-update.js';
 import {betaGrant} from './beta.js';
@@ -381,8 +382,13 @@ const searchLimiter = rateLimit({
 registerTeamApi(api,{publicUser,ensurePrivateChat,postMessage});
 api.get('/partners/contact', (req, res) => res.json({ username: sellerUser()?.username || null }));
 
-api.get('/config', (req, res) => {
-  res.json({ googleClientId: config.googleClientId, devLogin: config.devLogin, passwordLogin: true, version: config.version, clientBuild: config.clientBuild, platform: publicPlatform() });
+api.get('/config', (_req, res) => {
+  const platform = publicPlatform();
+  const beyond = config.beyond;
+  const novaPublic = !beyond.disabled && beyond.schemaEnabled && !beyond.betaOnly &&
+    beyond.percent === 100 && platform.features.limo_hub_enabled === true && beyondSchemaReady(db);
+  res.json({ googleClientId: config.googleClientId, devLogin: config.devLogin, passwordLogin: true,
+    version: config.version, clientBuild: config.clientBuild, platform, novaPublic });
 });
 
 // ---------- username + password accounts ----------
