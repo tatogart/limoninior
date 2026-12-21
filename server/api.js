@@ -1952,9 +1952,34 @@ api.use((err, req, res, next) => {
 const newsOwner=officialUser();
 ensureNewsChannel(newsOwner,q('SELECT * FROM users WHERE banned=0').all().filter(isAdminUser));
 
+const newsMentionCleanupKey = 'official-news:retired-reference-cleanup-v1';
+
+function cleanOfficialNews(channelId) {
+  if (kvGet(newsMentionCleanupKey)) return;
+  const mention = /изра[ие]л|ізра[ії]л|isra[eë]l|ישראל|🇮🇱/iu;
+  const removed = new Set(['news:israel-flag-gift-2026-12-17', 'news:israel-flag-retirement-2026-12-21']
+    .map(key => Number(kvGet(key))).filter(Boolean));
+  const affected = q('SELECT * FROM messages WHERE chat_id=?').all(channelId)
+    .filter(message => removed.has(message.id) || mention.test(message.text) || mention.test(message.extra || ''));
+  for (const message of affected) {
+    // Keep an admin-only recovery copy before editing the published channel.
+    const key = newsMentionCleanupKey + ':post:' + message.id;
+    if (!kvGet(key)) kvSet(key, JSON.stringify(message));
+    const text = message.text.split(/\n\s*\n/u).filter(paragraph => !mention.test(paragraph)).join('\n\n').trim();
+    if (removed.has(message.id) || !text || mention.test(message.extra || '')) {
+      removeMessage(message);
+    } else {
+      q('UPDATE messages SET text=?, edited_at=? WHERE id=? AND chat_id=?').run(text, now(), message.id, channelId);
+      emitToChat(channelId, 'message:edit', serializeMessage(q('SELECT * FROM messages WHERE id=?').get(message.id)));
+    }
+  }
+  kvSet(newsMentionCleanupKey, affected.length);
+}
+
 // Released product news is published only once, after the HTTP server starts successfully.
 export function announceReleasedUpdates() {
-  officialNewsChannel();
+  const channel = officialNewsChannel();
+  cleanOfficialNews(channel.id);
   const updates=[
     {key:'news:referral-week-2026-11-18',text:'🎁 Обновление приглашений\n\nЗа новое приглашение теперь начисляется 7 дней подписки вместо 30: другу — Plus, пригласившему — продление действующей подписки или Plus, если её нет.\n\nУже выданные сроки подписок не сокращаются.'},
     {key:'news:anon-self-profile-fix-2026-11-18',text:'🛠 Исправление профиля\n\nУбрали кнопку анонимного сообщения самому себе: в собственном профиле она больше не показывается и не вызывает ошибку. В чужих профилях анонимные сообщения доступны, если получатель их разрешил.'},
