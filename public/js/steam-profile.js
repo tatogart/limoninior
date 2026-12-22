@@ -78,15 +78,37 @@ async function compareSteam(uid) {
     const played = h('input', { type: 'checkbox' });
     const picked = h('div', { class: 'steam-pick', 'aria-live': 'polite' });
     const list = h('div', { class: 'steam-games' });
+    const storeUrl = game => 'https://store.steampowered.com/app/' + game.id + '/';
     const gameLink = game => h('a', { class: 'steam-game',
-      href: 'https://store.steampowered.com/app/' + game.id + '/', target: '_blank', rel: 'noopener noreferrer' },
+      href: storeUrl(game), target: '_blank', rel: 'noopener noreferrer' },
     h('span', { class: 'steam-mark' }, icon('gamepad')), h('span', { class: 'steam-copy' },
       h('strong', {}, game.name), game.bothPlayed ? h('small', {}, 'Оба запускали') : null), icon('right', 'steam-chevron'));
     const matches = () => result.games.filter(game => (!played.checked || game.bothPlayed) &&
       game.name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase()));
+    let previousPick;
+    const showPicks = (title, games) => {
+      const copy = button('Скопировать подборку', async () => {
+        try {
+          await navigator.clipboard.writeText(games.map(game => game.name + ' — ' + storeUrl(game)).join('\n'));
+          toast('Подборка скопирована');
+        } catch { toast('Не удалось скопировать', 'error'); }
+      });
+      picked.replaceChildren(h('strong', {}, title), ...games.map(gameLink), copy);
+    };
     const random = button('🎲 Во что сыграть?', () => {
       const games = matches();
-      if (games.length) picked.replaceChildren(h('small', {}, 'Случайная игра'), gameLink(games[Math.floor(Math.random() * games.length)]));
+      if (!games.length) return;
+      const candidates = games.length > 1 ? games.filter(game => game.id !== previousPick) : games;
+      const game = candidates[Math.floor(Math.random() * candidates.length)];
+      previousPick = game.id;
+      showPicks('Случайная игра', [game]);
+    });
+    const shortlist = button('🎮 Три игры на вечер', () => {
+      const pool = matches(), games = [];
+      while (pool.length && games.length < 3) {
+        games.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
+      if (games.length) showPicks('Игры на вечер', games);
     });
     let limit = 24;
     const more = button('Показать ещё', () => { limit += 24; draw(); });
@@ -95,12 +117,12 @@ async function compareSteam(uid) {
       list.replaceChildren(...games.slice(0, limit).map(gameLink));
       if (!games.length) list.append(h('p', { class: 'muted' }, 'По этим фильтрам игр нет.'));
       more.hidden = limit >= games.length;
-      random.disabled = !games.length;
+      random.disabled = shortlist.disabled = !games.length;
     }
     const filter = () => { limit = 24; picked.replaceChildren(); draw(); };
     played.addEventListener('change', filter);
     query.addEventListener('input', filter);
-    body.replaceChildren(h('div', { class: 'steam-summary' }, h('strong', {}, result.total + ' общих игр'), random),
+    body.replaceChildren(h('div', { class: 'steam-summary' }, h('strong', {}, result.total + ' общих игр'), h('div', { class: 'steam-actions' }, random, shortlist)),
       h('div', { class: 'steam-filters' }, query, h('label', {}, played, ' Оба запускали')),
       result.total > result.games.length ? h('small', { class: 'muted' }, 'В списке первые ' + result.games.length) : null,
       picked, list, more);

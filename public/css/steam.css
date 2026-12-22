@@ -44,6 +44,8 @@
 .steam-modal { width: min(620px, 100%); }
 .steam-modal [hidden] { display: none; }
 .steam-games { display: grid; gap: 6px; }
+.steam-pick { display: grid; gap: 6px; }
+.steam-pick > button { justify-self: start; }
 .steam-pick:empty { display: none; }
 .steam-pick .steam-game { margin-top: 6px; border-color: #5188b4; animation: steam-pick .28s var(--ease) both; }
 .steam-game {
