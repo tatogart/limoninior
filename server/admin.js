@@ -1,3 +1,4 @@
+import { cleanTemporaryUploads } from './housekeeping.js';
 import { saveSteamKey, steamKeyStatus } from './steam-key.js';
 import { deleteUserAccount } from './account-lifecycle.js';
 import { CHECKMARK_LEVELS } from '../public/js/checkmark.js';
@@ -98,6 +99,16 @@ admin.post('/lock', (req, res) => {
 });
 
 admin.use(elevated);
+admin.get('/maintenance/uploads', (_req,res) => {
+ const result=cleanTemporaryUploads({dryRun:true});
+ res.json({ files:result.removed, bytes:result.bytes });
+});
+admin.post('/maintenance/uploads', (req,res) => {
+ const result=cleanTemporaryUploads();
+ audit(req.user.id, req.ip, 'admin_cleanup_temporary_uploads', result);
+ res.json(result);
+});
+
 
 admin.get('/integrations/steam', (_req, res) => res.json(steamKeyStatus()));
 admin.post('/integrations/steam', (req, res) => {

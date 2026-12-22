@@ -70,11 +70,12 @@ const library = steamid => steamApi('/IPlayerService/GetOwnedGames/v1/', {
 });
 
 function commonSteamGames(own, other) {
-  const ids = new Set(own.map(game => game.appid));
+  const ids = new Map(own.map(game => [game.appid, game]));
   const common = new Map();
   for (const game of other) {
     if (Number.isSafeInteger(game.appid) && game.appid > 0 && ids.has(game.appid)) {
-      common.set(game.appid, { id: game.appid, name: String(game.name || `Steam #${game.appid}`).slice(0, 120) });
+      common.set(game.appid, { id: game.appid, name: String(game.name || `Steam #${game.appid}`).slice(0, 120),
+        bothPlayed: Number(ids.get(game.appid).playtime_forever) > 0 && Number(game.playtime_forever) > 0 });
     }
   }
   return [...common.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -170,7 +171,7 @@ export function registerSteam(api) {
         return res.status(404).json({ error: 'not_found' });
       if (!mine || !theirs) return res.json({ unavailable: !mine ? 'own' : 'peer' });
       const games = commonSteamGames(mine, theirs);
-      res.json({ total: games.length, games: games.slice(0, 100) });
+      res.json({ total: games.length, games: games.slice(0, 500) });
     } catch { res.status(503).json({ error: 'steam_unavailable' }); }
   });
 }

@@ -1,4 +1,4 @@
-import { manageSteam, steamProfileCard } from './steam-profile.js';
+import { manageSteam, steamProfileCard, steamSettingsButton } from './steam-profile.js';
 import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
 import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
 import {profileGiftsGrid} from './profile-gifts.js';
@@ -3906,8 +3906,8 @@ function editProfileModal() {
         uname.wrap,
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'О себе'), bio, counter),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Цвет профиля'), colors),
-        rolesSlot,
-        h('button',{type:'button',class:'btn btn-ghost',onclick:()=>manageSteam()},icon('gamepad'),'Настройки Steam')),
+        rolesSlot),
+      steamSettingsButton(),
       decor.el,
       me.createdAt ? h('div', { class: 'pf-joined' }, icon('calendar'), joinedText(me.createdAt)) : null),
     actions: [

@@ -1,0 +1,65 @@
+.steam-launch, .steam-profile-card, .steam-summary {
+  color: #eef7ff;
+  background: radial-gradient(ellipse at 100% 0%, #29597f, transparent 70%), linear-gradient(125deg,#10243a,#163550);
+  border: 1px solid #5188b479;
+  border-radius: 17px;
+}
+.steam-launch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.pf .steam-launch { width: calc(100% - 24px); margin: 12px; }
+.steam-launch:hover { border-color: #9ccefb; }
+.steam-launch:focus-visible, .steam-modal :focus-visible { outline: 2px solid #74b6ef; outline-offset: 3px; }
+.steam-copy { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.steam-copy small { color: #a9bad0; font-size: 12px; }
+.steam-chevron { width: 16px; height: 16px; flex: none; }
+.steam-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  color: #9ed5ff;
+  border: 1px solid #7dbeef55;
+  background: #64b5f020;
+  border-radius: 12px;
+}
+.steam-mark .ic { width: 21px; height: 21px; }
+.steam-profile-card { margin: 12px; padding: 14px; }
+.steam-identity, .steam-actions, .steam-summary, .steam-filters { display: flex; align-items: center; gap: 10px; }
+.steam-actions, .steam-summary, .steam-filters { flex-wrap: wrap; }
+.steam-actions { margin-top: 12px; }
+.steam-actions .btn { color: #eef7ff; background: #92cdff1f; border: 1px solid #92cdff42; }
+.steam-summary { padding: 14px; justify-content: space-between; }
+.steam-summary .btn { background: #d7edff; color: #14283b; }
+.steam-filters .input { flex: 1 1 170px; min-width: 0; }
+.steam-filters label { color: var(--text-2); }
+.steam-modal { width: min(620px, 100%); }
+.steam-modal [hidden] { display: none; }
+.steam-games { display: grid; gap: 6px; }
+.steam-pick:empty { display: none; }
+.steam-pick .steam-game { margin-top: 6px; border-color: #5188b4; animation: steam-pick .28s var(--ease) both; }
+.steam-game {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--text);
+  background: var(--bg-2);
+  text-decoration: none;
+}
+.steam-game small { color: var(--text-2); }
+.steam-game:hover { border-color: #5188b4; }
+@keyframes steam-pick { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .steam-pick .steam-game { animation: none; } }
+:root[data-motion=reduced] .steam-pick .steam-game { animation: none; }

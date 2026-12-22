@@ -974,6 +974,18 @@ async function server() {
         if (!(await confirmDialog('Скачать последнюю версию и перезапустить сервер? Пользователи переподключатся сами.', { ok: 'Обновить' }))) return;
         if (await call(() => api.post('/admin/update'), 'Обновление запрошено — 1–3 минуты')) server();
       } }, icon('refresh'), h('b', {}, 'Обновить сейчас'), h('span', {}, 'git pull + перезапуск')),
+      h('button', { class: 'maint-btn', onclick: async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const preview = await call(() => api.get('/admin/maintenance/uploads'));
+          if (!preview) return;
+          if (!preview.files) return toast('Временных загрузок для очистки нет');
+          if (!await confirmDialog(`Убрать старые незавершённые загрузки? Найдено ${preview.files} файлов, ${bytes(preview.bytes)}.`, { ok: 'Очистить' })) return;
+          const result = await call(() => api.post('/admin/maintenance/uploads'));
+          if (result) { toast('Освобождено ' + bytes(result.bytes)); server(); }
+        } finally { button.disabled = false; }
+      } }, icon('trash'), h('b', {}, 'Очистить временные загрузки'), h('span', {}, 'Только незавершённые загрузки старше суток')),
       h('a', { class: 'maint-btn', href: '/api/admin/backup', download: '' }, icon('download'), h('b', {}, 'Скачать резервную копию'), h('span', {}, 'вся база одним файлом .db')),
       h('button', { class: 'maint-btn', onclick: async () => {
         if (!(await confirmDialog('Удалить истёкшие сеансы и записи журнала старше 180 дней?', { ok: 'Очистить' }))) return;

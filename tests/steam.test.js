@@ -51,7 +51,7 @@ test('Steam verification pins the provider and callback; common games use unique
     assert.deepEqual(commonSteamGames([{ appid: 730 }, { appid: 570 }], [
       { appid: 730, name: 'Counter-Strike 2' }, { appid: 730, name: 'Counter-Strike 2' },
       { appid: 440, name: 'Team Fortress 2' },
-    ]), [{ id: 730, name: 'Counter-Strike 2' }]);
+    ]), [{ id: 730, name: 'Counter-Strike 2', bothPlayed: false }]);
   } finally {
     db.close();
     rmSync(temp, { recursive: true, force: true });

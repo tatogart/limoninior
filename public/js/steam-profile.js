@@ -2,12 +2,17 @@ import { api, errorText } from './api.js';
 import { avatar, confirmDialog, h, icon, openModal, toast } from './ui.js';
 
 const button = (text, action) => h('button', { type: 'button', class: 'btn btn-ghost', onclick: action }, text);
-const row = (title, subtitle, glyph = 'gamepad') => h('div', { class: 'pf-row' }, icon(glyph),
-  h('div', {}, h('div', { class: 'row-main' }, title), h('div', { class: 'row-sub' }, subtitle)));
+export function steamSettingsButton(action = () => manageSteam()) {
+  return h('button', { type: 'button', class: 'steam-launch', onclick: action },
+    h('span', { class: 'steam-mark' }, icon('gamepad')),
+    h('span', { class: 'steam-copy' }, h('strong', {}, 'Steam'),
+      h('small', {}, 'Привязка аккаунта и общие игры')),
+    icon('right', 'steam-chevron'));
+}
 
 export function manageSteam(refresh = () => {}) {
   const body = h('div', { class: 'stack' }, h('p', { role: 'status' }, 'Загрузка…'));
-  const dialog = openModal({ title: 'Steam', body, className: 'modal-small' });
+  const dialog = openModal({ title: 'Настройки Steam', body, className: 'steam-modal' });
   const render = async () => {
     try {
       const state = await api.get('/steam/me');
@@ -55,7 +60,7 @@ export function manageSteam(refresh = () => {}) {
 
 async function compareSteam(uid) {
   const body = h('div', { class: 'stack' }, h('p', { role: 'status' }, 'Сравниваем библиотеки…'));
-  openModal({ title: 'Общие игры Steam', body });
+  openModal({ title: 'Общие игры Steam', className: 'steam-modal', body });
   try {
     const result = await api.get('/users/' + uid + '/steam/common');
     if (!body.isConnected) return;
@@ -65,11 +70,41 @@ async function compareSteam(uid) {
         : 'Steam не показывает библиотеку этого пользователя.'));
       return;
     }
-    const games = result.games.map(game => h('a', { class: 'pf-row',
+    if (!result.games.length) {
+      body.replaceChildren(h('p', {}, 'Общих игр пока нет.'));
+      return;
+    }
+    const query = h('input', { class: 'input', type: 'search', placeholder: 'Найти игру', 'aria-label': 'Поиск среди общих игр' });
+    const played = h('input', { type: 'checkbox' });
+    const picked = h('div', { class: 'steam-pick', 'aria-live': 'polite' });
+    const list = h('div', { class: 'steam-games' });
+    const gameLink = game => h('a', { class: 'steam-game',
       href: 'https://store.steampowered.com/app/' + game.id + '/', target: '_blank', rel: 'noopener noreferrer' },
-    icon('gamepad'), h('span', { class: 'row-main' }, game.name)));
-    body.replaceChildren(h('p', {}, result.total ? 'Совпадений: ' + result.total : 'Общих игр пока нет.'),
-      result.total > games.length ? h('small', { class: 'muted' }, 'Первые ' + games.length) : null, games);
+    h('span', { class: 'steam-mark' }, icon('gamepad')), h('span', { class: 'steam-copy' },
+      h('strong', {}, game.name), game.bothPlayed ? h('small', {}, 'Оба запускали') : null), icon('right', 'steam-chevron'));
+    const matches = () => result.games.filter(game => (!played.checked || game.bothPlayed) &&
+      game.name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase()));
+    const random = button('🎲 Во что сыграть?', () => {
+      const games = matches();
+      if (games.length) picked.replaceChildren(h('small', {}, 'Случайная игра'), gameLink(games[Math.floor(Math.random() * games.length)]));
+    });
+    let limit = 24;
+    const more = button('Показать ещё', () => { limit += 24; draw(); });
+    function draw() {
+      const games = matches();
+      list.replaceChildren(...games.slice(0, limit).map(gameLink));
+      if (!games.length) list.append(h('p', { class: 'muted' }, 'По этим фильтрам игр нет.'));
+      more.hidden = limit >= games.length;
+      random.disabled = !games.length;
+    }
+    const filter = () => { limit = 24; picked.replaceChildren(); draw(); };
+    played.addEventListener('change', filter);
+    query.addEventListener('input', filter);
+    body.replaceChildren(h('div', { class: 'steam-summary' }, h('strong', {}, result.total + ' общих игр'), random),
+      h('div', { class: 'steam-filters' }, query, h('label', {}, played, ' Оба запускали')),
+      result.total > result.games.length ? h('small', { class: 'muted' }, 'В списке первые ' + result.games.length) : null,
+      picked, list, more);
+    draw();
   } catch (error) { body.replaceChildren(h('p', { role: 'status' }, errorText(error))); }
 }
 
@@ -86,13 +121,18 @@ export function steamProfileCard(userId, own) {
       if (!card.isConnected || requestId !== renderId) return;
       const { profile, canCompare } = result;
       if (!profile && !ownState?.enabled) { card.replaceChildren(); return; }
-      card.replaceChildren(h('section', { class: 'pf-card' },
-        profile ? h('a', { class: 'pf-row', href: profile.url, target: '_blank', rel: 'noopener noreferrer' },
-          avatar({ name: profile.displayName, src: profile.avatar }, 38),
-          h('div', {}, h('div', { class: 'row-main' }, profile.displayName),
-            h('div', { class: 'row-sub' }, 'Профиль Steam'))) : row('Steam', 'Привяжи аккаунт, чтобы видеть общие игры'),
-        canCompare ? button('Общие игры', () => compareSteam(userId)) : null,
-        ownState?.enabled ? button(ownState.linked ? 'Настроить Steam' : 'Подключить Steam', () => manageSteam(render)) : null));
+      if (!profile) {
+        card.replaceChildren(steamSettingsButton(() => manageSteam(render)));
+        return;
+      }
+      card.replaceChildren(h('section', { class: 'steam-profile-card', 'aria-label': 'Steam' },
+        h('div', { class: 'steam-identity' }, avatar({ name: profile.displayName, src: profile.avatar }, 48),
+          h('div', { class: 'steam-copy' }, h('strong', {}, profile.displayName), h('small', {}, 'Steam'))),
+        h('div', { class: 'steam-actions' },
+          h('a', { class: 'btn btn-ghost', href: profile.url, target: '_blank', rel: 'noopener noreferrer' }, 'Открыть Steam'),
+          canCompare ? button('Общие игры', () => compareSteam(userId)) : null,
+          ownState?.enabled ? button('Настроить', () => manageSteam(render)) : null)));
+
     } catch { /* An unavailable integration must not block opening profiles. */ }
   }
   render();

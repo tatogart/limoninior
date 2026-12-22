@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
 import { config } from './config.js';
+import { cleanTemporaryUploads } from './housekeeping.js';
 import { q, now } from './db.js';
 
 const mediaDir = path.join(config.dataDir, 'media');
@@ -45,13 +46,9 @@ export function saveFile(file, { ownerId, chatId, maxBytes }) {
   return { name, size: file.size, origName: orig };
 }
 
-// Remove stale partial uploads.
-setInterval(() => {
-  for (const f of fs.readdirSync(tmpDir)) {
-    const p = path.join(tmpDir, f);
-    try { if (Date.now() - fs.statSync(p).mtimeMs > 3600_000) fs.rmSync(p, { force: true }); } catch { /* ignore */ }
-  }
-}, 3600_000).unref();
+const sweepAbandonedUploads = () => { try { cleanTemporaryUploads(); } catch { /* Retry next hour. */ } };
+setTimeout(sweepAbandonedUploads, 30_000).unref();
+setInterval(sweepAbandonedUploads, 3600_000).unref();
 
 /** Voice notes: webm/opus (Chrome, Firefox), ogg, or mp4/aac (Safari). Played inline. */
 function sniffAudio(buf) {
