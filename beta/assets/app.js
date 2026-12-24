@@ -121,7 +121,51 @@ function updateMessageSearch(){if(!view.searchCount)return;const query=state.sea
 function nextSearch(){const matches=view.searchMatches||[];if(!matches.length)return;view.searchIndex=((view.searchIndex??-1)+1)%matches.length;matches[view.searchIndex].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});}
 function drawQuick(){view.quick.hidden=!state.settings.quick;}
 function setFocus(value=!state.focus){state.focus=value;applyLook();view.focus?.setAttribute('aria-pressed',String(value));}
-function palette(){if(!view.search)return;setFocus(false);root.classList.remove('chat-open');view.search.focus();view.search.select();}
+let chatSwitcher=null;
+function palette(){
+ if(!view.search)return;
+ if(chatSwitcher){chatSwitcher.input.focus();return;}
+ const phrase=(ru,en)=>getLanguage()==='en'?en:ru;
+ const titleText=phrase('Перейти к чату','Jump to chat');
+ const input=h('input',{type:'search',class:'beta-switcher-search',placeholder:phrase('Имя чата или @ник','Chat name or @username'),'aria-label':titleText});
+ const results=h('div',{class:'beta-switcher-results'});
+ const marker=h('div',{class:'beta-switcher-count',role:'status'});
+ const origin=document.activeElement;
+ let choices=[],index=0,opening=false;
+ const dialog=openModal({title:titleText,body:h('div',{class:'beta-switcher'},input,marker,results),className:'beta-switcher-modal',onClose:()=>{
+   chatSwitcher=null;
+   if(!opening&&origin?.isConnected)origin.focus();
+ }});
+ chatSwitcher={input};
+ function openSelected(chat){
+   if(!chat)return;
+   opening=true;
+   dialog.close();
+   setFocus(false);
+   openChat(chat);
+ }
+ function draw(){
+   const query=input.value.trim().replace(/^@/,'').toLocaleLowerCase();
+   choices=state.chats.filter(chat=>[title(chat),chat.peer?.username,chat.username].some(value=>String(value||'').toLocaleLowerCase().includes(query))).slice(0,12);
+   index=Math.min(index,Math.max(0,choices.length-1));
+   marker.textContent=choices.length?phrase('↑ ↓ выбор · Enter открыть','↑ ↓ select · Enter open'):phrase('Подходящих чатов нет','No matching chats');
+   results.replaceChildren(...choices.map((chat,i)=>h('button',{type:'button',class:'beta-switcher-row'+(i===index?' active':''),onclick:()=>openSelected(chat)},
+     chatAvatar(chat,30),h('strong',{},title(chat)),chat.unread?h('span',{},String(chat.unread)):null)));
+ }
+ input.addEventListener('input',()=>{index=0;draw();});
+ input.addEventListener('keydown',event=>{
+   if(event.isComposing)return;
+   if(event.key==='Enter'){event.preventDefault();openSelected(choices[index]);}
+   if(!choices.length||(event.key!=='ArrowDown'&&event.key!=='ArrowUp'))return;
+   event.preventDefault();
+   const step=event.key==='ArrowDown'?1:-1;
+   index=(index+step+choices.length)%choices.length;
+   draw();
+   results.children[index]?.scrollIntoView({block:'nearest'});
+ });
+ draw();
+ input.focus();
+}
 function build(){
  if(matchMedia('(max-width:1190px)').matches)state.inspector=false;
  const rail=view.rail=h('nav',{class:'rail','aria-label':t("Разделы")},h('a',{class:'rail-logo',href:'/?server=main',title:t("Основной сервер")},h('img',{src:'/icons/icon.svg',alt:'Limochat'})),h('span',{class:'rail-separator'}),navButton('chats','chat',t("Чаты"),()=>{state.inspector=false;root.classList.remove('chat-open');setFocus(false);}),btn('search',t("Найти чат · Ctrl K"),palette,{class:'icon-button rail-search'}),navButton('notes','pencil',t("Заметки"),()=>{state.inspector=true;state.tab='notes';applyLook();drawInspector();}),btn('sparkles',t("Бета-лаборатория"),()=>{state.inspector=true;state.tab='lab';applyLook();drawInspector();},{class:'icon-button rail-lab'}),h('div',{class:'rail-spacer'}),h('a',{class:'icon-button nav-main',href:'/?server=main',title:t("Основной сервер"),'aria-label':t("Основной сервер")},icon('back'),h('span',{class:'nav-label'},t("Основной"))),btn('user',t("Профиль"),()=>profile(state.me.id),{class:'icon-button nav-profile'}),navButton('settings','settings',t("Оформление"),()=>{state.inspector=true;state.tab='look';applyLook();drawInspector();}),h('div',{class:'rail-avatar',title:state.me.name},avatar({...state.me,src:state.me.avatar},32)));
@@ -148,7 +192,7 @@ function build(){
  view.messages.addEventListener('scroll',updateJump,{passive:true});
  view.voice=btn('phone',t("Аудиозвонок"),()=>callCurrent(false),{hidden:true});view.video=btn('video',t("Видеозвонок"),()=>callCurrent(true),{hidden:true});
  view.chat=h('section',{class:'conversation',hidden:true},h('header',{class:'conversation-header'},btn('back',t("К списку чатов"),()=>{saveDraft();root.classList.remove('chat-open');}),view.chatIdentity,view.voice,view.video,btn('search',t("Поиск сообщений"),()=>{view.searchBar.hidden=!view.searchBar.hidden;if(!view.searchBar.hidden)view.messageSearch.focus();}),view.focus,btn('info',t("Панель чата"),()=>{state.inspector=!state.inspector;applyLook();drawInspector();})),view.searchBar,view.older,view.messages,view.jump,h('div',{class:'composer-wrap'},view.reply,view.quick,view.emoji,h('form',{class:'composer',onsubmit:event=>{event.preventDefault();send();}},view.attach,emoji,view.input,view.send,fileInput),null));
- view.welcome=h('div',{class:'welcome'},h('div',{class:'welcome-symbol'},icon('chat')),h('h2',{},t("Выберите чат")),h('p',{},t("Начните или продолжите разговор.")));
+ view.welcome=h('div',{class:'welcome'},h('div',{class:'welcome-symbol'},icon('chat')),h('h2',{},t("Выберите чат")),h('p',{},t("Начните или продолжите разговор.")),h('button',{type:'button',class:'beta-switcher-launch',onclick:palette},t("Найти чат")));
 
  const center=h('main',{class:'center glass'},view.welcome,view.chat);
  view.inspector=h('aside',{class:'inspector glass','aria-label':t("Личная панель")});
