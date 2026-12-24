@@ -22,7 +22,7 @@ import { requireAuth, isAdminUser, hashPassword } from './auth.js';
 import { verifyTotp } from './totp.js';
 import { isOnline, disconnectUser, disconnectSession, sessionOnline, disconnectIp, emitToUser } from './realtime.js';
 import { banIp, unbanIp, listIpBans, userIps, normIp, validIp } from './ipban.js';
-import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage, revokePasswordResetAccess, publicUser } from './api.js';
+import { ensurePrivateChat, postMessage, broadcastNewMessage, broadcastProfile, pushMe, pushChat, deleteChat, OFFICIAL_SUB, sellerUser, activePlan, officialUser, removeMessage, revokePasswordResetAccess, sendSecurityNotice, publicUser } from './api.js';
 import { registerAdminPro } from './admin-pro.js';
 import { registerRewardsAdmin } from './rewards.js';
 import { planById } from '../public/js/catalog.js';
@@ -323,6 +323,7 @@ admin.post('/users/:id/reset-password', passwordResetLimiter, async (req, res) =
   });
   if (updated) return res.status(updated === 'totp_required' ? 403 : 409).json({ error: updated });
   revokePasswordResetAccess(user.id, user.username);
+  sendSecurityNotice(user.id, '🔐 Пароль Limochat сброшен администратором. Прежние сеансы завершены. Если вы не запрашивали сброс, свяжитесь с поддержкой: limochat@hotmail.com.');
   res.set('Cache-Control', 'no-store').json({ password, requireChange });
 });
 

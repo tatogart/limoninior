@@ -452,6 +452,7 @@ api.post('/auth/login', authLimiter, async (req, res) => {
   failedLogins.delete(key);
   if (freshUser.banned) return banned(res, freshUser);
   createSession(res, req, freshUser.id);
+  announceSignIn(freshUser.id, 'Вход по паролю');
   audit(freshUser.id, req.ip, 'login', 'password');
   res.json({ user: meUser(freshUser) });
 });
@@ -480,6 +481,7 @@ api.post('/auth/desktop/poll',desktopPollLimiter,(req,res)=>{
   const user=q('SELECT * FROM users WHERE id = ?').get(result.userId);
   if(!user||user.banned)return bad(res,'unavailable',403);
   createSession(res,req,user.id,'google');audit(user.id,req.ip,'login','desktop browser confirmation');
+  announceSignIn(user.id, 'Вход в Desktop через Google');
   res.json({user:meUser(user)});
 });
 
@@ -500,6 +502,7 @@ api.post('/auth/google', authLimiter, async (req, res) => {
     return banned(res, user);
   }
   createSession(res, req, user.id, 'google');
+  announceSignIn(user.id, 'Вход через Google');
   audit(user.id, req.ip, 'login');
   res.json({ user: meUser(user) });
 });
@@ -747,6 +750,21 @@ function addSubscriptionDays(userId, days) {
   const until = (active ? u.sub_until : now()) + days * 864e5;
   q('UPDATE users SET sub_tier = ?, sub_until = ? WHERE id = ?').run(tier, until, userId);
   return { plan: planById(tier), until };
+}
+
+export function sendSecurityNotice(userId, text) {
+  try {
+    officialNote(userId, text);
+  } catch (error) {
+    console.error('Limochat security notice failed', error.message);
+  }
+}
+
+function announceSignIn(userId, method) {
+  const time = new Intl.DateTimeFormat('ru-RU', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
+  }).format(new Date());
+  sendSecurityNotice(userId, `🔐 Новый вход в Limochat\n\n${method} · ${time} (МСК)\n\nЕсли это были не вы, откройте «Настройки → Устройства» и завершите незнакомый сеанс. Если вы входите по паролю, смените его в настройках безопасности.`);
 }
 
 function officialNote(userId, text) {
