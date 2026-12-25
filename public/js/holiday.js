@@ -1,5 +1,5 @@
-import { api, errorText } from './api.js?v=8bb7f2cbfe25071c';
-import { h, openModal, toast } from './ui.js?v=8bb7f2cbfe25071c';
+import { api, errorText } from './api.js';
+import { h, openModal, toast } from './ui.js';
 
 export function showLimoId(user, copyText) {
   if (!user.username) return toast('Сначала сохрани имя пользователя.');

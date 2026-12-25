@@ -1,55 +1,55 @@
-import { showGroupHoliday, showLimoId, watchNewYear } from './holiday.js?v=8bb7f2cbfe25071c';
-import { manageSteam, steamProfileCard, steamSettingsButton } from './steam-profile.js?v=8bb7f2cbfe25071c';
-import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js?v=8bb7f2cbfe25071c';
-import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js?v=8bb7f2cbfe25071c';
-import {profileGiftsGrid} from './profile-gifts.js?v=8bb7f2cbfe25071c';
-import {interfaceMode,applyInterfaceMode} from './interface-mode.js?v=8bb7f2cbfe25071c';
-import {navigation,settingsHome,contactsScreen,profileTabs} from './interface.js?v=8bb7f2cbfe25071c';
-import {channelInviteToken} from './channel-invites.js?v=8bb7f2cbfe25071c';
-import {paidLemonDialog} from './paid-reactions.js?v=8bb7f2cbfe25071c';
-import {collectibleReceipt} from './collectible-receipt.js?v=8bb7f2cbfe25071c';
-import {postcardModal} from './postcards.js?v=8bb7f2cbfe25071c';
-import {giftArt} from './gift-art.js?v=8bb7f2cbfe25071c';
-import {collectiblesModal} from './collectibles.js?v=8bb7f2cbfe25071c';
-import {moderatorPanel} from './moderator.js?v=8bb7f2cbfe25071c';
-import {familyModal} from './family.js?v=8bb7f2cbfe25071c';
-import { initWorkspace, refreshWorkspace, workspaceChanged, workspaceFilter, workspaceAll, workspaceUnread, workspaceOpened, workspaceBar, updateWorkspaceBar, workspaceHub, workspaceChatItems, workspaceMessageItems, workspaceSearch, templatePicker, commandPalette, exportChat, openMessageContext } from './workspace.js?v=8bb7f2cbfe25071c';
-import { io } from '/vendor/socket.io.esm.min.js?v=8bb7f2cbfe25071c';
-import { api, errorText, setAccountId } from './api.js?v=8bb7f2cbfe25071c';
-import { accountsModal } from './accounts.js?v=8bb7f2cbfe25071c';
-import { loadDrafts, persistDrafts } from './drafts.js?v=8bb7f2cbfe25071c';
-import { surpriseModal, surpriseEl } from './surprises.js?v=8bb7f2cbfe25071c';
-import { catchEl } from './catch.js?v=8bb7f2cbfe25071c';
-import { createAdminTapHandler } from './admin-entry.js?v=8bb7f2cbfe25071c';
-import { CLIENT_BUILD, CLIENT_VERSION } from './client-build.js?v=8bb7f2cbfe25071c';
-import { clientNeedsUpdate, allowAutomaticReload } from './client-update.js?v=8bb7f2cbfe25071c';
+import { showGroupHoliday, showLimoId, watchNewYear } from './holiday.js';
+import { manageSteam, steamProfileCard, steamSettingsButton } from './steam-profile.js';
+import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
+import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
+import {profileGiftsGrid} from './profile-gifts.js';
+import {interfaceMode,applyInterfaceMode} from './interface-mode.js';
+import {navigation,settingsHome,contactsScreen,profileTabs} from './interface.js';
+import {channelInviteToken} from './channel-invites.js';
+import {paidLemonDialog} from './paid-reactions.js';
+import {collectibleReceipt} from './collectible-receipt.js';
+import {postcardModal} from './postcards.js';
+import {giftArt} from './gift-art.js';
+import {collectiblesModal} from './collectibles.js';
+import {moderatorPanel} from './moderator.js';
+import {familyModal} from './family.js';
+import { initWorkspace, refreshWorkspace, workspaceChanged, workspaceFilter, workspaceAll, workspaceUnread, workspaceOpened, workspaceBar, updateWorkspaceBar, workspaceHub, workspaceChatItems, workspaceMessageItems, workspaceSearch, templatePicker, commandPalette, exportChat, openMessageContext } from './workspace.js';
+import { io } from '/vendor/socket.io.esm.min.js';
+import { api, errorText, setAccountId } from './api.js';
+import { accountsModal } from './accounts.js';
+import { loadDrafts, persistDrafts } from './drafts.js';
+import { surpriseModal, surpriseEl } from './surprises.js';
+import { catchEl } from './catch.js';
+import { createAdminTapHandler } from './admin-entry.js';
+import { CLIENT_BUILD, CLIENT_VERSION } from './client-build.js';
+import { clientNeedsUpdate, allowAutomaticReload } from './client-update.js';
 import {
   h, icon, avatar, timeHM, listTime, dayLabel, lastSeenText, plural, richText, emojiCount,
   toast, openModal, closeTopModal, confirmDialog, contextMenu, closeMenu, registerOverlay, handleBack, goBack, navigate, afterHistory, isTouch, badge, trustBadge, profileBadge, nameWithBadge, supporterBadge, supporterTag, linkRisk, bytes,
-} from './ui.js?v=8bb7f2cbfe25071c';
-import { STICKER_PACKS, stickerInfo, GIFTS, giftById, REACTIONS, PLANS, planById, isDangerousFile, fileExt } from './catalog.js?v=8bb7f2cbfe25071c';
-import { initCalls, startCall, inCall } from './calls.js?v=8bb7f2cbfe25071c';
-import { initGroupCalls, startGroupCall, joinGroupCall, leaveGroupCall, inGroupCall, currentRoomId, createCallLink, callLink, callInfo } from './groupcall.js?v=8bb7f2cbfe25071c';
-import * as Sounds from './sounds.js?v=8bb7f2cbfe25071c';
-import { EMOJI } from './emoji.js?v=8bb7f2cbfe25071c';
-import { initStickerPacks, loadMyPacks, panelSections, customStickerNode, openPackPreview, newPackModal } from './stickerpacks.js?v=8bb7f2cbfe25071c';
-import { initBotsUi, myBotsModal, keyboardEl, onBotAnswer, botCommands } from './botsui.js?v=8bb7f2cbfe25071c';
+} from './ui.js';
+import { STICKER_PACKS, stickerInfo, GIFTS, giftById, REACTIONS, PLANS, planById, isDangerousFile, fileExt } from './catalog.js';
+import { initCalls, startCall, inCall } from './calls.js';
+import { initGroupCalls, startGroupCall, joinGroupCall, leaveGroupCall, inGroupCall, currentRoomId, createCallLink, callLink, callInfo } from './groupcall.js';
+import * as Sounds from './sounds.js';
+import { EMOJI } from './emoji.js';
+import { initStickerPacks, loadMyPacks, panelSections, customStickerNode, openPackPreview, newPackModal } from './stickerpacks.js';
+import { initBotsUi, myBotsModal, keyboardEl, onBotAnswer, botCommands } from './botsui.js';
 import {
   initCommunities, setCommunities, upsertCommunity, removeCommunity, communities, communityItem, communityActivity, communityUnread,
   communityView, openCommunityId, openCommunity, closeCommunity, communityOf, communityInfoModal, newCommunityModal, openCommunityInvite,
-} from './communities.js?v=8bb7f2cbfe25071c';
+} from './communities.js';
 import {
   initExtras, capsuleModal, capsuleEl, wheelModal, wheelEl, loadReminders, reminderItems, onReminder, reminderSystemEl, reportModal, bannerEl, streakBadge, streakModal, flameBurst, streakSystemEl,
-} from './extras.js?v=8bb7f2cbfe25071c';
-import { initCustom, applyCustomLook, nickname, nicknameModal, nameStyleProps, quickReactions, chatWallModal, applyChatWall, sendEffect, customSection } from './custom.js?v=8bb7f2cbfe25071c';
-import { initAnon, anonCard, anonSendModal, anonInbox } from './anon.js?v=8bb7f2cbfe25071c';
-import { initDuels, duelModal, duelEl } from './duels.js?v=8bb7f2cbfe25071c';
-import { initCircles, recordCircle, circleEl, circlesSupported } from './circles.js?v=8bb7f2cbfe25071c';
-import { initProfileX, decorateCover, profileInfoRows, tagsEl, moodEl, trackEl, playlistsEl, stopTrack, profileEditor } from './profilex.js?v=8bb7f2cbfe25071c';
-import { initRewards, roleTag, rewardsBlock, rolePicker } from './rewards.js?v=8bb7f2cbfe25071c';
-import { initGames, gamesHub, diceEl, chatGamesMenu } from './games.js?v=8bb7f2cbfe25071c';
-import { initThemes, applyCustomTheme, ensureEffect, themesModal, winterSettings, themeMsgEl, currentTheme, setChatPicker } from './themes.js?v=8bb7f2cbfe25071c';
-import { initStories, storiesChanged, storyViewEvent, setStripVisible, openComposer as newStory, openStoryById, storyQuote } from './stories.js?v=8bb7f2cbfe25071c';
+} from './extras.js';
+import { initCustom, applyCustomLook, nickname, nicknameModal, nameStyleProps, quickReactions, chatWallModal, applyChatWall, sendEffect, customSection } from './custom.js';
+import { initAnon, anonCard, anonSendModal, anonInbox } from './anon.js';
+import { initDuels, duelModal, duelEl } from './duels.js';
+import { initCircles, recordCircle, circleEl, circlesSupported } from './circles.js';
+import { initProfileX, decorateCover, profileInfoRows, tagsEl, moodEl, trackEl, playlistsEl, stopTrack, profileEditor } from './profilex.js';
+import { initRewards, roleTag, rewardsBlock, rolePicker } from './rewards.js';
+import { initGames, gamesHub, diceEl, chatGamesMenu } from './games.js';
+import { initThemes, applyCustomTheme, ensureEffect, themesModal, winterSettings, themeMsgEl, currentTheme, setChatPicker } from './themes.js';
+import { initStories, storiesChanged, storyViewEvent, setStripVisible, openComposer as newStory, openStoryById, storyQuote } from './stories.js';
 
 // ============================================================ state
 
@@ -722,7 +722,7 @@ function loadNova({restore=false}={}){
   if(beyondClient)return Promise.resolve(beyondClient);
   if(!novaLoading){
     novaLoading=(async()=>{
-      const {initBeyond}=await import('./beyond/client.js?v=8bb7f2cbfe25071c');
+      const {initBeyond}=await import('./beyond/client.js');
       beyondClient=await initBeyond({me:S.me,socket:S.socket,restore,
         addNavigation:()=>V.navigation.add('hub','community','NOVA'),
         getChats:()=>[...S.chats.values()],onNotice:toast,
@@ -4653,7 +4653,7 @@ boot();
 
 async function openYearRecap() {
   try {
-    const { showYearRecap } = await import('./year-recap.js?v=8bb7f2cbfe25071c');
+    const { showYearRecap } = await import('./year-recap.js');
     showYearRecap(S.me, V.menuBtn);
   } catch {
     toast('Не удалось открыть итоги года. Попробуй ещё раз.', 'error');
