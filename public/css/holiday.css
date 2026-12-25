@@ -1,0 +1,14 @@
+.limo-id-card { display:grid; justify-items:center; gap:9px; text-align:center; }
+.limo-id-card img { background:white; border-radius:14px; max-width:100%; height:auto; }
+.holiday-board { width:100%; height:auto; background:#1b2130; border-radius:12px; touch-action:none; }
+.holiday-tools { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+.holiday-tools button[aria-pressed=true] { outline:2px solid currentColor; }
+.holiday-tree-icon { font-size:90px; text-align:center; }
+.holiday-tree { font-size:24px; text-align:center; overflow-wrap:anywhere; }
+.holiday-salute { position:fixed; z-index:2000; inset:0; overflow:hidden; pointer-events:none; }
+.holiday-salute span { position:absolute; left:calc(10% + var(--burst) * 10%); top:42%; color:#ffdc81; font-size:clamp(35px,8vw,95px); opacity:0; animation:holiday-spark 2s calc(var(--burst) * .19s) both; }
+.holiday-salute span:nth-child(3n+2) { top:30%; color:#b9daff; }
+.holiday-salute span:nth-child(3n) { top:54%; color:#f8aac8; }
+@keyframes holiday-spark { 0% { opacity:0; transform:scale(.3); } 25% { opacity:1; } 100% { opacity:0; transform:translateY(-65px) scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .holiday-salute { display:none; } }
+:root[data-motion=reduced] .holiday-salute { display:none; }

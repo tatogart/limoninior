@@ -1,6 +1,10 @@
 // Shared catalog of stickers and gifts — imported by both the server and the client.
 
 export const STICKER_PACKS = [
+  { id: 'new-year-2027', title: 'Новогодний Limo', type: 'emoji', stickers: [
+    ['tree', '🎄', 'bob'], ['gift', '🎁', 'pop'], ['snow', '❄️', 'float'],
+    ['bell', '🔔', 'wave'], ['sparkles', '🎆', 'party'], ['snowman', '⛄', 'tilt'],
+  ] },
   {
     id: 'lemon',
     title: 'Лимончик',
@@ -39,6 +43,9 @@ export function stickerInfo(id) {
 export const GIFTS = [
   {id:'hamam',name:'Хаммам',emoji:'🧖',price:300,colors:['#a4e7e1','#247f88'],image:'/gifts/hamam.svg',limited:10,description:'По просьбе @VeryOldPepper'},
   {id:'mell-chick',name:'Мёд по телу',emoji:'🐥',price:300,colors:['#ffdb84','#ce8728'],image:'/gifts/mell-chick.svg',animated:true,limited:5},
+  {id:'winter-snowglobe',name:'Снежный шар',emoji:'🔮',price:25,colors:['#e4faff','#5191ba'],season:'Зима 2026'},
+  {id:'winter-star',name:'Звезда на ёлку',emoji:'🌟',price:35,colors:['#fff1c0','#bd8249'],season:'Зима 2026'},
+  {id:'winter-mitten',name:'Тёплые варежки',emoji:'🧤',price:15,colors:['#edffed','#488f79'],season:'Зима 2026'},
 {"id":"coffee","emoji":"☕","name":"Кофе","price":8,"colors":["#dcefff","#87a9dc"]},
 {"id":"cookie","emoji":"🍪","name":"Печенье","price":8,"colors":["#dcefff","#87a9dc"]},
 {"id":"tea","emoji":"🍵","name":"Тёплый чай","price":8,"colors":["#dcefff","#87a9dc"]},

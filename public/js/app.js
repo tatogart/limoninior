@@ -1,54 +1,55 @@
-import { manageSteam, steamProfileCard, steamSettingsButton } from './steam-profile.js';
-import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js';
-import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js';
-import {profileGiftsGrid} from './profile-gifts.js';
-import {interfaceMode,applyInterfaceMode} from './interface-mode.js';
-import {navigation,settingsHome,contactsScreen,profileTabs} from './interface.js';
-import {channelInviteToken} from './channel-invites.js';
-import {paidLemonDialog} from './paid-reactions.js';
-import {collectibleReceipt} from './collectible-receipt.js';
-import {postcardModal} from './postcards.js';
-import {giftArt} from './gift-art.js';
-import {collectiblesModal} from './collectibles.js';
-import {moderatorPanel} from './moderator.js';
-import {familyModal} from './family.js';
-import { initWorkspace, refreshWorkspace, workspaceChanged, workspaceFilter, workspaceAll, workspaceUnread, workspaceOpened, workspaceBar, updateWorkspaceBar, workspaceHub, workspaceChatItems, workspaceMessageItems, workspaceSearch, templatePicker, commandPalette, exportChat, openMessageContext } from './workspace.js';
-import { io } from '/vendor/socket.io.esm.min.js';
-import { api, errorText, setAccountId } from './api.js';
-import { accountsModal } from './accounts.js';
-import { loadDrafts, persistDrafts } from './drafts.js';
-import { surpriseModal, surpriseEl } from './surprises.js';
-import { catchEl } from './catch.js';
-import { createAdminTapHandler } from './admin-entry.js';
-import { CLIENT_BUILD, CLIENT_VERSION } from './client-build.js';
-import { clientNeedsUpdate, allowAutomaticReload } from './client-update.js';
+import { showGroupHoliday, showLimoId, watchNewYear } from './holiday.js?v=8bb7f2cbfe25071c';
+import { manageSteam, steamProfileCard, steamSettingsButton } from './steam-profile.js?v=8bb7f2cbfe25071c';
+import {initCloudDrafts,receiveCloudDraft,resumeCloudDrafts,flushCloudDrafts,stopCloudDrafts} from './cloud-drafts.js?v=8bb7f2cbfe25071c';
+import {createPollModal,pollCard,refreshPoll,friendCard} from './upgrade-ui.js?v=8bb7f2cbfe25071c';
+import {profileGiftsGrid} from './profile-gifts.js?v=8bb7f2cbfe25071c';
+import {interfaceMode,applyInterfaceMode} from './interface-mode.js?v=8bb7f2cbfe25071c';
+import {navigation,settingsHome,contactsScreen,profileTabs} from './interface.js?v=8bb7f2cbfe25071c';
+import {channelInviteToken} from './channel-invites.js?v=8bb7f2cbfe25071c';
+import {paidLemonDialog} from './paid-reactions.js?v=8bb7f2cbfe25071c';
+import {collectibleReceipt} from './collectible-receipt.js?v=8bb7f2cbfe25071c';
+import {postcardModal} from './postcards.js?v=8bb7f2cbfe25071c';
+import {giftArt} from './gift-art.js?v=8bb7f2cbfe25071c';
+import {collectiblesModal} from './collectibles.js?v=8bb7f2cbfe25071c';
+import {moderatorPanel} from './moderator.js?v=8bb7f2cbfe25071c';
+import {familyModal} from './family.js?v=8bb7f2cbfe25071c';
+import { initWorkspace, refreshWorkspace, workspaceChanged, workspaceFilter, workspaceAll, workspaceUnread, workspaceOpened, workspaceBar, updateWorkspaceBar, workspaceHub, workspaceChatItems, workspaceMessageItems, workspaceSearch, templatePicker, commandPalette, exportChat, openMessageContext } from './workspace.js?v=8bb7f2cbfe25071c';
+import { io } from '/vendor/socket.io.esm.min.js?v=8bb7f2cbfe25071c';
+import { api, errorText, setAccountId } from './api.js?v=8bb7f2cbfe25071c';
+import { accountsModal } from './accounts.js?v=8bb7f2cbfe25071c';
+import { loadDrafts, persistDrafts } from './drafts.js?v=8bb7f2cbfe25071c';
+import { surpriseModal, surpriseEl } from './surprises.js?v=8bb7f2cbfe25071c';
+import { catchEl } from './catch.js?v=8bb7f2cbfe25071c';
+import { createAdminTapHandler } from './admin-entry.js?v=8bb7f2cbfe25071c';
+import { CLIENT_BUILD, CLIENT_VERSION } from './client-build.js?v=8bb7f2cbfe25071c';
+import { clientNeedsUpdate, allowAutomaticReload } from './client-update.js?v=8bb7f2cbfe25071c';
 import {
   h, icon, avatar, timeHM, listTime, dayLabel, lastSeenText, plural, richText, emojiCount,
   toast, openModal, closeTopModal, confirmDialog, contextMenu, closeMenu, registerOverlay, handleBack, goBack, navigate, afterHistory, isTouch, badge, trustBadge, profileBadge, nameWithBadge, supporterBadge, supporterTag, linkRisk, bytes,
-} from './ui.js';
-import { STICKER_PACKS, stickerInfo, GIFTS, giftById, REACTIONS, PLANS, planById, isDangerousFile, fileExt } from './catalog.js';
-import { initCalls, startCall, inCall } from './calls.js';
-import { initGroupCalls, startGroupCall, joinGroupCall, leaveGroupCall, inGroupCall, currentRoomId, createCallLink, callLink, callInfo } from './groupcall.js';
-import * as Sounds from './sounds.js';
-import { EMOJI } from './emoji.js';
-import { initStickerPacks, loadMyPacks, panelSections, customStickerNode, openPackPreview, newPackModal } from './stickerpacks.js';
-import { initBotsUi, myBotsModal, keyboardEl, onBotAnswer, botCommands } from './botsui.js';
+} from './ui.js?v=8bb7f2cbfe25071c';
+import { STICKER_PACKS, stickerInfo, GIFTS, giftById, REACTIONS, PLANS, planById, isDangerousFile, fileExt } from './catalog.js?v=8bb7f2cbfe25071c';
+import { initCalls, startCall, inCall } from './calls.js?v=8bb7f2cbfe25071c';
+import { initGroupCalls, startGroupCall, joinGroupCall, leaveGroupCall, inGroupCall, currentRoomId, createCallLink, callLink, callInfo } from './groupcall.js?v=8bb7f2cbfe25071c';
+import * as Sounds from './sounds.js?v=8bb7f2cbfe25071c';
+import { EMOJI } from './emoji.js?v=8bb7f2cbfe25071c';
+import { initStickerPacks, loadMyPacks, panelSections, customStickerNode, openPackPreview, newPackModal } from './stickerpacks.js?v=8bb7f2cbfe25071c';
+import { initBotsUi, myBotsModal, keyboardEl, onBotAnswer, botCommands } from './botsui.js?v=8bb7f2cbfe25071c';
 import {
   initCommunities, setCommunities, upsertCommunity, removeCommunity, communities, communityItem, communityActivity, communityUnread,
   communityView, openCommunityId, openCommunity, closeCommunity, communityOf, communityInfoModal, newCommunityModal, openCommunityInvite,
-} from './communities.js';
+} from './communities.js?v=8bb7f2cbfe25071c';
 import {
   initExtras, capsuleModal, capsuleEl, wheelModal, wheelEl, loadReminders, reminderItems, onReminder, reminderSystemEl, reportModal, bannerEl, streakBadge, streakModal, flameBurst, streakSystemEl,
-} from './extras.js';
-import { initCustom, applyCustomLook, nickname, nicknameModal, nameStyleProps, quickReactions, chatWallModal, applyChatWall, sendEffect, customSection } from './custom.js';
-import { initAnon, anonCard, anonSendModal, anonInbox } from './anon.js';
-import { initDuels, duelModal, duelEl } from './duels.js';
-import { initCircles, recordCircle, circleEl, circlesSupported } from './circles.js';
-import { initProfileX, decorateCover, profileInfoRows, tagsEl, moodEl, trackEl, playlistsEl, stopTrack, profileEditor } from './profilex.js';
-import { initRewards, roleTag, rewardsBlock, rolePicker } from './rewards.js';
-import { initGames, gamesHub, diceEl, chatGamesMenu } from './games.js';
-import { initThemes, applyCustomTheme, ensureEffect, themesModal, winterSettings, themeMsgEl, currentTheme, setChatPicker } from './themes.js';
-import { initStories, storiesChanged, storyViewEvent, setStripVisible, openComposer as newStory, openStoryById, storyQuote } from './stories.js';
+} from './extras.js?v=8bb7f2cbfe25071c';
+import { initCustom, applyCustomLook, nickname, nicknameModal, nameStyleProps, quickReactions, chatWallModal, applyChatWall, sendEffect, customSection } from './custom.js?v=8bb7f2cbfe25071c';
+import { initAnon, anonCard, anonSendModal, anonInbox } from './anon.js?v=8bb7f2cbfe25071c';
+import { initDuels, duelModal, duelEl } from './duels.js?v=8bb7f2cbfe25071c';
+import { initCircles, recordCircle, circleEl, circlesSupported } from './circles.js?v=8bb7f2cbfe25071c';
+import { initProfileX, decorateCover, profileInfoRows, tagsEl, moodEl, trackEl, playlistsEl, stopTrack, profileEditor } from './profilex.js?v=8bb7f2cbfe25071c';
+import { initRewards, roleTag, rewardsBlock, rolePicker } from './rewards.js?v=8bb7f2cbfe25071c';
+import { initGames, gamesHub, diceEl, chatGamesMenu } from './games.js?v=8bb7f2cbfe25071c';
+import { initThemes, applyCustomTheme, ensureEffect, themesModal, winterSettings, themeMsgEl, currentTheme, setChatPicker } from './themes.js?v=8bb7f2cbfe25071c';
+import { initStories, storiesChanged, storyViewEvent, setStripVisible, openComposer as newStory, openStoryById, storyQuote } from './stories.js?v=8bb7f2cbfe25071c';
 
 // ============================================================ state
 
@@ -636,6 +637,7 @@ window.addEventListener('limochat:session-expired',()=>{saveDraft();stopCloudDra
 function startApp() {
   if(new URLSearchParams(location.search).get('next')==='/beta'){location.replace('/beta');return;}
   accountSignedIn();
+  watchNewYear(S.me.id);
   S.drafts = loadDrafts(S.me.id);
   initWorkspace({ S, chatTitle, userName, messagePreview, renderChatList, openChat, jumpToMessage,
     clearSearch, closeCommunity, openViewer, downloadFile, focusComposer: () => V.input?.focus(),
@@ -720,7 +722,7 @@ function loadNova({restore=false}={}){
   if(beyondClient)return Promise.resolve(beyondClient);
   if(!novaLoading){
     novaLoading=(async()=>{
-      const {initBeyond}=await import('./beyond/client.js');
+      const {initBeyond}=await import('./beyond/client.js?v=8bb7f2cbfe25071c');
       beyondClient=await initBeyond({me:S.me,socket:S.socket,restore,
         addNavigation:()=>V.navigation.add('hub','community','NOVA'),
         getChats:()=>[...S.chats.values()],onNotice:toast,
@@ -2728,6 +2730,7 @@ function giftShop(c) {
     },
     h('div', { class: 'gift-item-art', style: { background: `linear-gradient(150deg, ${g.colors[0]}, ${g.colors[1]})` } }, giftArt(g)),
     h('div', { class: 'gift-item-name' }, g.name),
+    g.season ? h('small', { class: 'muted' }, g.season) : null,
     h('div', { class: 'gift-item-price' }, `🍋 ${g.price}${g.limited?' · Тираж '+g.limited:''}`)))));
   api.get('/gifts/limited').then(({stock})=>{for(const [id,v] of Object.entries(stock)){const item=shop.querySelector('[data-gift-id="'+id+'"]');if(item){item.disabled=v.remaining===0;item.querySelector('.gift-item-price').textContent='🍋 '+giftById(id).price+' · Осталось '+v.remaining+'/'+v.total;}}}).catch(()=>{});
   return shop;
@@ -2735,7 +2738,10 @@ function giftShop(c) {
 
 function giftConfirm(c, g) {
   const peer = c.type==='saved'?S.me:peerOf(c);
-  const note = h('input', { class: 'input', placeholder: 'Подпись к подарку (необязательно)', maxLength: 140 });
+  const note = h('textarea', { class: 'input', rows: 3, 'aria-label': 'Послание к подарку', placeholder: 'Личное послание к подарку', maxLength: 140 });
+  const noteCount = h('small', { class: 'muted' }, '0/140');
+  note.addEventListener('input', () => { noteCount.textContent = note.value.length + '/140'; });
+  let sending = false;
   const enough = (S.me.coins ?? 0) >= g.price;
   openModal({
     className: 'modal-small',
@@ -2745,12 +2751,14 @@ function giftConfirm(c, g) {
       g.description?h('p',{class:'muted'},g.description):null,
       g.limited?h('div',{class:'limited-gift-label'},'Лимитка · всего '+g.limited+' экземпляров. NFT через улучшение.'):null,
       h('div', { class: 'muted' }, `Подарок для ${peer?.name || ''} — появится в профиле получателя`),
-      note,
+      note, noteCount,
       h('div', { class: `gift-balance ${enough ? '' : 'bad'}` }, `Ваш баланс: 🍋 ${S.me.coins ?? 0}`)),
     actions: [
       { label: 'Отмена', onClick: (close) => close() },
       { label: `Подарить за 🍋 ${g.price}`, primary: true, onClick: async (close) => {
         if (!enough) return toast(errorText({ code: 'not_enough_coins' }), 'error');
+        if (sending) return;
+        sending = true;
         try {
           const r = await api.post(`/chats/${c.id}/gift`, { giftId: g.id, note: note.value });
           S.me = { ...S.me, ...r.user };
@@ -2760,6 +2768,7 @@ function giftConfirm(c, g) {
           if (S.current === c.id) renderMessages({ stick: true });
           toast(`${g.emoji} Подарок отправлен!`);
         } catch (e) { toast(errorText(e), 'error'); }
+        finally { sending = false; }
       } },
     ],
   });
@@ -3021,6 +3030,11 @@ function chatMoreMenu(anchor) {
   contextMenu(r.right - 8, r.bottom + 4, [
     { icon: 'info', label: communityOf(c) ? 'О сообществе' : 'Информация', onClick: () => openInfo(c) },
     { icon: 'search', label: 'Поиск по чату', onClick: openChatSearch },
+    c.type === 'group' && !c.preview ? { icon: 'pencil', label: 'Limo Board', onClick: () => showGroupHoliday(c.id, true) } : null,
+    c.type === 'group' && !c.preview ? { icon: 'sparkles', label: 'Ёлка группы', onClick: () => showGroupHoliday(c.id, false) } : null,
+    c.type === 'group' && !c.preview ? { icon: 'gamepad', label: 'Лимобот · бросить кубик', onClick: async () => {
+      try { await api.post('/chats/' + c.id + '/holiday/roll'); } catch (error) { toast(errorText(error), 'error'); }
+    } } : null,
     ...workspaceChatItems(c),
     !c.preview ? { icon: 'attach', label: 'Вложения и ссылки', onClick: () => workspaceSearch(c, true) } : null,
     !c.preview ? { icon: 'download', label: 'Экспорт переписки', onClick: () => exportChat(c) } : null,
@@ -3848,7 +3862,7 @@ function editProfileModal() {
     if (!f) return;
     try {
       const fd = new FormData();
-      fd.append('file', await prepareImage(f, 640, true), 'avatar');
+      fd.append('file', f.type === 'image/gif' ? f : await prepareImage(f, 640, true), 'avatar');
       S.me = { ...S.me, ...(await api.post('/me/avatar', fd)).user };
       mergeUser(S.me);
       renderAv();
@@ -3907,6 +3921,7 @@ function editProfileModal() {
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'О себе'), bio, counter),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Цвет профиля'), colors),
         rolesSlot),
+      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => showLimoId(S.me, copyText) }, 'Limo ID · QR профиля'),
       steamSettingsButton(),
       decor.el,
       me.createdAt ? h('div', { class: 'pf-joined' }, icon('calendar'), joinedText(me.createdAt)) : null),
@@ -4638,7 +4653,7 @@ boot();
 
 async function openYearRecap() {
   try {
-    const { showYearRecap } = await import('./year-recap.js');
+    const { showYearRecap } = await import('./year-recap.js?v=8bb7f2cbfe25071c');
     showYearRecap(S.me, V.menuBtn);
   } catch {
     toast('Не удалось открыть итоги года. Попробуй ещё раз.', 'error');

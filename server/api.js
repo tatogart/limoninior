@@ -1,3 +1,4 @@
+import { registerHoliday } from './holiday.js';
 import { registerSteam } from './steam.js';
 import { cloudGrant, cloudRedeemLimiter, redeemCloudInvite } from './beyond/cloud-invites.js';
 import { beyondSchemaReady } from './beyond/migrations.js';
@@ -969,6 +970,11 @@ function postError(chatId, userId) {
   }
   return null;
 }
+
+registerHoliday(api, { postError, sendLimiter, roll: (chatId, user) => {
+  const bot = officialUser();
+  postMessage(chatId, bot.id, { text: '🎲 Лимобот: ' + user.name + ' выбрасывает ' + crypto.randomInt(1, 7) + '/6' });
+} });
 
 function groupAsAdmin(req, res, types = ['group']) {
   const id = int(req.params.id);
