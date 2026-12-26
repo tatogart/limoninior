@@ -1,0 +1,2 @@
+# SDK examples
+Deploy these HTML/JS files and `public/sdk/limo-sdk.js` (as `limo-sdk.js`) together on a separate HTTPS origin. This is intentionally not the authenticated messenger origin. Configure BEYOND_MINIAPP_ORIGINS, register the URL/origin in Dev, request settings:write, set Testing, then launch through the catalog and explicitly grant that permission. Publishing to other users requires review/approval. Notes and tasks really persist through the scoped SDK; they do not contain fake server responses. Browser integration has not yet been verified.
